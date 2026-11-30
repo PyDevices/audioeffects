@@ -120,8 +120,8 @@ licensed subject to the terms of the applicable license agreement", and all
 content is "PROVIDED 'AS IS'". **License call:** not permissive; treated as a
 document. `models.lib` carries the ten parameter values (facts about the
 part, cited) in our own `.model` line and does not reproduce the file's
-text. If Arthur wants even that out of an MIT tree, `run.sh` could download
-the file at run time instead — his call. (Diodes Inc.'s 1N4148W model was
+text. To keep even those values out of an MIT tree, `run.sh` could download
+the file at run time instead. (Diodes Inc.'s 1N4148W model was
 tried first and returned HTTP 403.)
 
 **S3. Nisshinbo (New Japan Radio) NJM4558 datasheet, Ver.2013-11-05**, read
