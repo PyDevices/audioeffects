@@ -8,13 +8,15 @@ Reverb puts them in a hall. Each effect takes the one before it as its
 input, and the program writes the end of the chain to a WAV file you can
 open in any audio player. Change the names to hear any of the forty-five.
 
-Needs: audioeffects and audiodsp. Both are built into the PyDevices
-MicroPython firmware; on CPython, pip install omnipython-audioeffects.
+Needs: audioeffects and audiodsp. Both are built into the OmniPython
+firmware; on CPython, pip install omnipython-audioeffects.
 
 Run it:
+
     micropython audioeffects_simpletest.py
 
-Tested on: the unix port of MicroPython and CPython 3.12 on Linux.
+Tested on: the unix port of MicroPython 1.30 preview and CPython 3.12 on
+Linux, which write identical WAV files.
 """
 
 import struct
