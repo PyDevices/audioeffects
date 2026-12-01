@@ -146,6 +146,10 @@ import sys
 
 import audiocore
 
+#: `math.log10`, or the same through `math.log` where CircuitPython's math
+#: has no log10. Elsewhere it is math.log10 itself, so results don't move.
+log10 = getattr(math, "log10", None) or (lambda x: math.log(x) / math.log(10.0))
+
 #: `audioroute.Port` -- the pass-through node every Component ends in, so the
 #: object a consumer takes from `.output` is the same object for the life of
 #: the component. `None` where audiodsp is not installed: on a stock

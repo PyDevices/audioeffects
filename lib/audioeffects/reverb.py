@@ -252,7 +252,7 @@ def decay_law(kappa, lines, sample_rate, decay_s, loop_hz):
     if d < 0.0:
         d = 0.0
     if 0.0 < d < 1.0:
-        t_lf = -3.0 * kappa * p / (2.0 * fs * math.log10(d))
+        t_lf = -3.0 * kappa * p / (2.0 * fs * _component.log10(d))
     else:                               # pragma: no cover - never on the span
         t_lf = float("inf")
     return d, capped, t_lf

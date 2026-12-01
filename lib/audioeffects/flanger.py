@@ -97,7 +97,7 @@ def tail_frames(color, top_ms, rate):
     g = int(color * 32767) / 32767.0
     if g <= 0.0:
         return longest + 3
-    trips = int(math.ceil(SILENCE_DB / (-20.0 * math.log10(g))))
+    trips = int(math.ceil(SILENCE_DB / (-20.0 * _component.log10(g))))
     return (trips + 2) * (longest + 1) + 2
 
 
