@@ -6,6 +6,8 @@
 from collections.abc import Callable, Iterable, Sequence
 from typing import Protocol, TypeVar
 
+log10: Callable[[float], float]
+
 _M = TypeVar("_M")
 _R = TypeVar("_R")
 

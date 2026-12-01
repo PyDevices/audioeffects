@@ -225,7 +225,6 @@ test file ties its claim sentences to tests.
 VENDOR = "PyDevices"
 
 from array import array
-import math
 
 try:
     import audiobiquad
@@ -1340,7 +1339,7 @@ class Saturation(_component.Component):
         # in double, and it reaches a node (audiocomponents#75).
         self._makeup_shelf.gain_db = _f32(
             0.0 if self._wet_head <= 1.0
-            else 20.0 * math.log10(self._wet_head))
+            else 20.0 * _component.log10(self._wet_head))
 
     def _refresh_output(self):
         """Mix 0 is the borrowed source itself, not a path through the graph.

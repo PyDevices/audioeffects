@@ -94,9 +94,9 @@ class AutoPan(_component.Component):
     TABLE_FRAMES = 1500
 
     #: Centre attenuation of the constant-power law, 10*log10(2) dB.
-    LAW_POWER_DB = 10.0 * math.log10(2.0)
+    LAW_POWER_DB = 10.0 * _component.log10(2.0)
     #: Centre attenuation of the linear / mono-safe law, 20*log10(2) dB.
-    LAW_LINEAR_DB = 20.0 * math.log10(2.0)
+    LAW_LINEAR_DB = 20.0 * _component.log10(2.0)
 
     #: Beats per pan cycle when Sync is on, longest first. At 120 BPM these
     #: are 2-16 Hz, covering the Rate span without leaving it.
