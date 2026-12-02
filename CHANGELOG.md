@@ -8,6 +8,16 @@ together from PyDevices/audiocomponents, and the history from v0.4.2rc1 back
 covers both packages. Releases up to and including audiodsp's v0.1.1 shipped
 both packages from audiodsp, and are recorded in its changelog.
 
+## v0.5.3 (2026-12-02)
+
+- Stubs: check against audiodsp 0.6.18 (#47)
+- Run autopan, flanger, reverb and saturation where math has no log10 (#46)
+- stubs: check against omnipython-audiodsp 0.6.17 (#44)
+- examples: the simple test names the OmniPython firmware (#45)
+- ts808 spice README: say how the Nexperia model could be fetched at run time (#43)
+- ci: bump actions/upload-artifact from 6 to 7 in the actions group (#42)
+- CI: audiodsp 0.6.16, the final release on PyPI (#41)
+
 ## v0.5.2 (2026-11-17)
 
 - Install: pip install omnipython-audioeffects, from PyPI (#39)
