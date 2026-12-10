@@ -8,6 +8,14 @@ way on every interpreter and board.
 - Control moves that ramp where they still step: the filter corners that
   still jump, then crossfaded patch changes.
   [The policy](docs/how-it-works/control-smoothing.md).
+- Effects on stock MicroPython through audiodsp's native effects module, with
+  each effect's page saying whether it needs OmniPython firmware.
+- One component contract, what an effect or an instrument implements, in a
+  small module shared with audioinstruments, with a typed stub to write against.
+- The drive family (bitcrusher, distortion, saturation, fuzz and overdrive) on
+  one shared core, for less flash and the same sound.
+- `panel_view` moves to the apps' libraries, so audioeffects no longer depends
+  on the app layer. Code that imports it from audioeffects changes its import.
 
 ## Later
 
