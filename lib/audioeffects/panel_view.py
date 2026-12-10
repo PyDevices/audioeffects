@@ -25,6 +25,7 @@ It does not change the sound. A bypass that routes around the effect is a
 host's job, and it is not in this file.
 """
 
+_missing = None
 try:
     import lvgl as lv
     from applibs.ui.controls import _draw, _safe, sprites
@@ -35,13 +36,14 @@ try:
     _Led, _box, _fill, _finish = _draw.Lamp, _draw.box, _draw.fill, _draw.finish
     _label, _text_width = _draw.label, _draw.text_width
     safe, DotMatrix, resolve = _safe.safe, _dotmatrix.DotMatrix, _theme.resolve
-except ImportError:  # the shared controls, or LVGL, are optional: this file still loads
+except ImportError as error:  # the shared controls, or LVGL, are optional: this file still loads
     lv = None
+    _missing = error
 
 
 def _require():
     if lv is None:
-        raise ImportError("this panel needs LVGL and applibs.ui.controls (PyDevices/apps)")
+        raise ImportError("this panel needs LVGL and applibs.ui.controls (PyDevices/apps): %s" % _missing)
 
 
 MACRO_COUNT = 16
@@ -73,6 +75,7 @@ class Panel:
     """
 
     def __init__(self, adapter, screen=None, group=None, theme=None, title=None, subtitle=None, on_close=None, two_wheels=False):
+        _require()
         self.adapter = adapter
         self.screen = screen if screen is not None else lv.screen_active()
         self.group = group if group is not None else lv.group_get_default()
