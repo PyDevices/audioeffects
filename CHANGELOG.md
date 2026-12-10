@@ -8,6 +8,13 @@ together from PyDevices/audiocomponents, and the history from v0.4.2rc1 back
 covers both packages. Releases up to and including audiodsp's v0.1.1 shipped
 both packages from audiodsp, and are recorded in its changelog.
 
+## v0.5.4rc2 (2026-12-10)
+
+- panel_view: Panel checks its imports first and names what is missing (#54)
+- panel_view: take the shared controls from applibs.ui.controls (#52)
+- Roadmap: stock MicroPython, shared component contract, drive family (#53)
+- docs: set_wheel_mapping lives in appdev.lvgl now (#51)
+
 ## v0.5.4rc1 (2026-12-09)
 
 - Release workflows: wait until the library index records each release (#49)
