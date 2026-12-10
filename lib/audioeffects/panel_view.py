@@ -16,8 +16,8 @@ come from somewhere else. It is the effects half of
     adapter.set_patch(2)         # what a pad press does
 
 ``build(adapter, screen=...)`` puts the panel on a screen. The controls
-come from ``controls`` (apps/lib/controlkit) and LVGL, imported inside a guard,
-so this module loads without them; ``build()`` raises ImportError without.
+come from ``applibs.ui.controls`` (PyDevices/apps) and LVGL, imported inside a
+guard, so this module loads without them; ``build()`` raises ImportError without.
 
 Bypass: an effect has no bypass of its own. Some effects have a Mix macro,
 and most do not, so ``set_bypass`` only records the flag the panel shows.
@@ -27,25 +27,21 @@ host's job, and it is not in this file.
 
 try:
     import lvgl as lv
+    from applibs.ui.controls import _draw, _safe, sprites
+    from applibs.ui.controls import dotmatrix as _dotmatrix
+    from applibs.ui.controls import encoder as _encoder
+    from applibs.ui.controls import theme as _theme
 
-    from controlkit import encoder as _encoder
-    from controlkit import sprites
-    from controlkit._draw import Lamp as _Led
-    from controlkit._draw import box as _box
-    from controlkit._draw import fill as _fill
-    from controlkit._draw import finish as _finish
-    from controlkit._draw import label as _label
-    from controlkit._draw import text_width as _text_width
-    from controlkit._safe import safe
-    from controlkit.dotmatrix import DotMatrix
-    from controlkit.theme import resolve
+    _Led, _box, _fill, _finish = _draw.Lamp, _draw.box, _draw.fill, _draw.finish
+    _label, _text_width = _draw.label, _draw.text_width
+    safe, DotMatrix, resolve = _safe.safe, _dotmatrix.DotMatrix, _theme.resolve
 except ImportError:  # the shared controls, or LVGL, are optional: this file still loads
     lv = None
 
 
 def _require():
     if lv is None:
-        raise ImportError("this panel needs LVGL and the shared controls (apps/lib/controlkit)")
+        raise ImportError("this panel needs LVGL and applibs.ui.controls (PyDevices/apps)")
 
 
 MACRO_COUNT = 16
