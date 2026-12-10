@@ -163,6 +163,11 @@ class Build(unittest.TestCase):
         with self.assertRaises(ImportError):
             panel_view.build(FakeEffect())
 
+    def test_without_the_shared_controls_the_panel_says_so(self):
+        panel_view.lv = None
+        with self.assertRaises(ImportError):
+            self._panel(panel_view.EffectAdapter(FakeEffect()))
+
     def test_an_adapter_is_used_as_it_is(self):
         adapter = panel_view.EffectAdapter(FakeEffect())
         panel_view.build(adapter)
