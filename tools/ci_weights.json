@@ -675,8 +675,6 @@
   "tests/test_noisegate.py::TheRegistryServesIt": 0.0,
   "tests/test_noisegate.py::Tier1Invariants": 2.0,
   "tests/test_noisegate.py::Tier2Traits": 6.9,
-  "tests/test_panel_view.py::Adapter": 0.0,
-  "tests/test_panel_view.py::Build": 0.0,
   "tests/test_portability_tier.py::PortabilityTierTests": 0.2,
   "tests/test_reset_is_fresh.py::AResetIsAFreshInstance": 152.2,
   "tests/test_reset_is_fresh.py::AResetTakesNothingFromTheSource": 0.8,

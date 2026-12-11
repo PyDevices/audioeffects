@@ -14,8 +14,6 @@ way on every interpreter and board.
   small module shared with audioinstruments, with a typed stub to write against.
 - The drive family (bitcrusher, distortion, saturation, fuzz and overdrive) on
   one shared core, for less flash and the same sound.
-- `panel_view` moves to the apps' libraries, so audioeffects no longer depends
-  on the app layer. Code that imports it from audioeffects changes its import.
 
 ## Later
 
