@@ -28,7 +28,7 @@ test file ties its claim sentences to tests.
 # band-pass branch goes through the gain cell and both are summed back. Idle,
 # that sum measures 0.0000 dB from unity at 100 Hz through 12 kHz - not
 # 0.015 dB, which is what the same topology gives on the Q12 ported biquad, and
-# the difference is why this class is built on `audiobiquad`.
+# the difference is why this class is built on `audiotone.Biquad`.
 #
 # Mix is also the Range control, and that is arithmetic rather than a
 # saving. Writing `B` for the band-pass's response and `g` for the gain
@@ -48,7 +48,7 @@ test file ties its claim sentences to tests.
 # they do: they used to keep what they held when Mix went to 0 and play it
 # when it came back, up to 7 769 LSB out of silence (audiocomponents#113).
 #
-# `expand=True` is a build, not a knob. `audiodynamics.Dynamics` fixes its
+# `expand=True` is a build, not a knob. `audiotone.Dynamics` fixes its
 # mode at construction, and a class that carried both a compressor and an
 # expander would pay for both every block whichever one was selected - so the
 # direction S6 calls "compression/expansion" is a constructor argument.
@@ -60,14 +60,14 @@ test file ties its claim sentences to tests.
 # (`makeup_db` against `depth_db`) is recorded in the dossier rather than
 # half-built here.
 #
-# Portability tier: audiodsp. `audiobiquad` for a split whose two branches
-# sum to unity and whose tail reaches exact zero; `audiodynamics` for the gain
-# cell and its detector; `audioroute` for the fan-out. It will not import on a
+# Portability tier: audiodsp. `audiotone.Biquad` for a split whose two branches
+# sum to unity and whose tail reaches exact zero; `audiotone.Dynamics` for the gain
+# cell and its detector; `audioutility.Splitter` for the fan-out. It will not import on a
 # stock CircuitPython board - the module loads, and construction raises.
 #
 # Latency: zero, at every setting, and nothing here can add any. Both
 # branches are IIR - they rotate phase, they do not delay onset - and
-# `audiodynamics`' `lookahead_ms` is deliberately not exposed, because a
+# The `lookahead_ms` option of `audiotone.Dynamics` is hidden, because a
 # dynamic EQ that ducked before the note arrived would be a different
 # instrument. There is therefore no latency-adding option to name in
 # milliseconds: `latency_samples` is 0 for the life of the instance.
@@ -122,21 +122,17 @@ import audiomixer
 from . import _component
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:      # a stock CircuitPython board, or an old audiodsp
-    audiobiquad = None
+    audiotone = None
 try:
-    import audiodynamics
+    import audioutility
 except ImportError:
-    audiodynamics = None
-try:
-    import audioroute
-except ImportError:
-    audioroute = None
+    audioutility = None
 
 
 #: Frames the guard hands back in one call, and so the block size the whole
-#: graph runs in. 256 is what `audiobiquad` and `audiodynamics` hand out
+#: graph runs in. `audiotone.Biquad` and `audiotone.Dynamics` hand out 256 frames
 #: themselves, so nothing in the chain re-blocks anything else. It used to
 #: have to be at or under the Splitter's 8192-frame ring as well; audiodsp#87
 #: took that limit out, so the clause no longer binds.
@@ -191,7 +187,7 @@ class DynamicEQ(_component.Component):
     **Latency and tail.** It adds no latency at any setting. The tail
     reaches exact zero inside `tail_samples`, after a knob move too.
 
-    It needs `audiobiquad`, `audiodynamics` and `audioroute`, so a stock
+    It needs `audiotone` and `audioutility`, so a stock
     CircuitPython board can't run it.
     """
 
@@ -204,7 +200,7 @@ class DynamicEQ(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiobiquad", "audiodynamics", "audioroute")
+    REQUIRES = ("audiotone", "audioutility")
 
     #: `()`, and the dossier's reason (D10): attack and release are absolute
     #: milliseconds and nothing on this class is measured in bars, so
@@ -275,7 +271,7 @@ class DynamicEQ(_component.Component):
                                  tap 2  Biquad BAND_PASS -> Dynamics -> voice 2
                                                                    Mixer -> out
 
-        `expand` fixes the gain law and is not a macro: `audiodynamics`
+        `expand` fixes the gain law and is not a macro: `audiotone.Dynamics`
         settles its mode at construction and an unused second detector would
         cost a full block's work every block. Nothing here adds latency at
         any setting, so there is no millisecond figure to name.
@@ -310,21 +306,21 @@ class DynamicEQ(_component.Component):
         #: What the Splitter pulls from, and what Mix 0 hands back.
         self._head = guard
 
-        split = audioroute.Splitter(guard, taps=3)
+        split = audioutility.Splitter(guard, taps=3)
         taps = [split.tap(index) for index in range(3)]
 
-        notch = audiobiquad.Biquad(
-            mode=audiobiquad.NOTCH, frequency=1000.0, Q=q,
+        notch = audiotone.Biquad(
+            mode=audiotone.NOTCH, frequency=1000.0, Q=q,
             sample_rate=rate, channel_count=channels)
-        band = audiobiquad.Biquad(
-            mode=audiobiquad.BAND_PASS, frequency=1000.0, Q=q,
+        band = audiotone.Biquad(
+            mode=audiotone.BAND_PASS, frequency=1000.0, Q=q,
             sample_rate=rate, channel_count=channels)
         notch.play(taps[1])
         band.play(taps[2])
 
-        cell = audiodynamics.Dynamics(
-            audiodynamics.DYN_EXPAND if self._expand
-            else audiodynamics.DYN_COMPRESS,
+        cell = audiotone.Dynamics(
+            audiotone.DYN_EXPAND if self._expand
+            else audiotone.DYN_COMPRESS,
             sample_rate=rate, channel_count=channels,
             threshold_db=threshold_db, ratio=ratio,
             attack_ms=attack_ms, release_ms=release_ms)
@@ -358,11 +354,11 @@ class DynamicEQ(_component.Component):
         # ending in a Mixer renders **silence** there. Measured: every kit
         # render of this class on `bin/circuitpython-effects` came back
         # `sum 0 SILENT` until this node existed, on a class the smoke and a
-        # hand-pumped probe both passed. `audioroute.MidSide` at width 1 is
+        # hand-pumped probe both passed. `audioutility.MidSide` at width 1 is
         # the exact identity - `outL = (2L+1) >> 1` is `L` for every int16
         # (`audiodsp_midside.c`, and audiodsp's own section on it) - and its
         # `reset_buffer` clears its own cursor and nothing else.
-        tail = audioroute.MidSide(width=1.0, sample_rate=rate,
+        tail = audioutility.MidSide(width=1.0, sample_rate=rate,
                                   channel_count=channels)
         tail.play(mixer)
 
@@ -386,7 +382,7 @@ class DynamicEQ(_component.Component):
         self._own(tail)
         self._own(mixer, reset=self._reset_mixer)
         for tap in taps:
-            # `audioroute.SplitterTap.reset_buffer` is deliberately nothing -
+            # `audioutility.SplitterTap.reset_buffer` is deliberately nothing -
             # rewinding one branch would desynchronise the others - so this
             # registers them for `deinit()` and the reset is a no-op that is
             # still visible in the walk rather than an omission.
@@ -589,7 +585,7 @@ class DynamicEQ(_component.Component):
         (audiocomponents#114). The float state is flushed to exact zero
         below 1e-20, so the tail really does arrive.
 
-        The detector holds no audio: `audiodynamics` multiplies its input by
+        The detector holds no audio: `audiotone.Dynamics` multiplies its input by
         a gain, so silence in is silence out whatever the release is doing,
         and the release therefore adds nothing here.
         """

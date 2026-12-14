@@ -904,7 +904,7 @@ class TheClaims(unittest.TestCase):
         self.assertEqual(Phaser.TAIL_SAMPLES, 552960)
 
     def test_construction_needs_audiobiquad_and_audioshaper(self):
-        self.assertEqual(Phaser.REQUIRES, ("audiobiquad", "audioshaper"))
+        self.assertEqual(Phaser.REQUIRES, ("audiotone",))
         for name in Phaser.REQUIRES:
             with self.subTest(module=name):
                 saved = sys.modules[name]
@@ -980,8 +980,8 @@ CLAIMS = (
      "samples, for stages at their sharpest.",
      ("TestPhaserInvariants.test_silence_tail_reaches_zero",
       "TheClaims.test_the_reported_tail_is_the_worst_case")),
-    ("The class needs audiodsp's `audiobiquad` and `audioshaper`, and on a "
-     "board without them construction raises `ImportError`.",
+    ("The class needs audiodsp's `audiotone`, and on a "
+     "board without it construction raises `ImportError`.",
      ("TheClaims.test_construction_needs_audiobiquad_and_audioshaper",)),
 )
 

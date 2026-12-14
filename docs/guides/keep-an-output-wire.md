@@ -27,8 +27,8 @@ already stable.
 
 ## Where it does not hold
 
-On an interpreter with no `audioroute.Port` the promise does not hold. A stock
-CircuitPython board has no `audioroute`, and no C pump either. There `output`
+On an interpreter with no `audioutility.Port` the promise does not hold. A stock
+CircuitPython board has no `audioutility`, and no C pump either. There `output`
 is the node at the end of the graph and it changes when the effect re-points it.
 A program that must work on both reads `output` again after any control change.
 The contract, with the reasons, is in

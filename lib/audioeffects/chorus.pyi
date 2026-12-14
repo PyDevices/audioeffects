@@ -59,7 +59,7 @@ class Chorus(_component.Component):
     **Timing.** Latency is zero at every setting: the wet voice's delay is
     the effect, and your own signal comes through on time.
 
-    **On a board.** The class needs audiodsp's `audioecho`, and on a board
+    **On a board.** The class needs audiodsp's `audiospace`, and on a board
     without it construction raises `ImportError`.
     """
 

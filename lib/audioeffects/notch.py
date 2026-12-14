@@ -14,8 +14,8 @@ class's test file ties its claim sentences to tests.
 # its dossier. The old `eq.py:Notch` is not consulted except for
 # the seven defects the dossier's section 7 names.
 #
-# **Portability tier: audiodsp** (`REQUIRES = ("audiobiquad",)`). All three
-# sections are `audiobiquad.Biquad`: float state, and a tail that reaches
+# **Portability tier: audiodsp** (`REQUIRES = ("audiotone",)`). All three
+# sections are `audiotone.Biquad`: float state, and a tail that reaches
 # exact zero. The ported `synthio.Biquad` cannot - the mains-hum setting
 # `Notch(60 Hz, q=8)` parks on 2 LSB of DC and `Notch(20 Hz, q=32)` on 18, and
 # they hold it for ever (audiodsp#23, dossier A3 and A16), which is Tier 1's
@@ -63,14 +63,14 @@ class's test file ties its claim sentences to tests.
 VENDOR = "PyDevices"
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:                     # pragma: no cover - a stock board
-    audiobiquad = None                  # `_require_modules` raises for us
+    audiotone = None                  # `_require_modules` raises for us
 
 from . import _component
 
 
-#: `audiobiquad`'s own clamp (`AUDIODSP_FILTER_F32_MIN_Q` / `MAX_Q`,
+#: The clamp in `audiotone.Biquad` (`AUDIODSP_FILTER_F32_MIN_Q` / `MAX_Q`,
 #: `audiodsp/src/shared/audiodsp_filter_f32.c:21-22`), mirrored because the
 #: module does not export it. It bites on the harmonic notch: Width 32
 #: doubles to 64 and lands on 60, so the harmonic is 6.7 % wider in hertz
@@ -93,7 +93,7 @@ CENTRE_CEILING = 0.4
 
 #: The trim is one high shelf at a subsonic corner, which is a broadband
 #: gain everywhere above it: no node on the palette gives gain above unity
-#: (`MixerVoice.level` clamps to 0..1, `audiomath.Multiply` only
+#: (`MixerVoice.level` clamps to 0..1, `audioutility.Multiply` only
 #: attenuates), and there is no route from Python to a biquad's `b`
 #: coefficients. Measured on this node at 48 000 / 44 100 / 22 050 Hz and
 #: -12/-6/+6/+12 dB: worst deviation from the requested gain 0.105 dB, at
@@ -129,7 +129,7 @@ class Notch(_component.Component):
     stay off the rails. Trim at its top can still push the output onto the
     rails.
 
-    **On a board.** The class needs audiodsp's `audiobiquad`, and on a board
+    **On a board.** The class needs audiodsp's `audiotone`, and on a board
     without it construction raises `ImportError`.
     """
 
@@ -139,7 +139,7 @@ class Notch(_component.Component):
     VERSION = '0.0.2'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiobiquad",)
+    REQUIRES = ("audiotone",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -210,15 +210,15 @@ class Notch(_component.Component):
         channels = self._channel_count
 
         def section(mode):
-            node = audiobiquad.Biquad(mode=mode, frequency=1000.0,
+            node = audiotone.Biquad(mode=mode, frequency=1000.0,
                                       Q=TRIM_Q, gain_db=0.0, mix=0.0,
                                       sample_rate=rate,
                                       channel_count=channels)
             return self._own(node, reset=True, deinit=True)
 
-        self._fundamental = section(audiobiquad.NOTCH)
-        self._harmonic = section(audiobiquad.NOTCH)
-        self._trim = section(audiobiquad.HIGH_SHELF)
+        self._fundamental = section(audiotone.NOTCH)
+        self._harmonic = section(audiotone.NOTCH)
+        self._trim = section(audiotone.HIGH_SHELF)
 
         upstream = self._source
         for node in self._nodes:

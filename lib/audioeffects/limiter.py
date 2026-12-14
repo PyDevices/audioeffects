@@ -89,9 +89,9 @@ test file ties its claim sentences to tests.
 # The class docstring before the player's text, kept for its figures.
 #
 # Brickwall limiting against a ceiling, with optional lookahead and
-#     true-peak detection. `audiodsp` tier: it needs `audiodynamics`.
+#     true-peak detection. `audiodsp` tier: it needs `audiotone`.
 #
-#     Two `audiodynamics.Dynamics` in series - a shaping stage that carries the
+#     Two `audiotone.Dynamics` in series - a shaping stage that carries the
 #     Knee, the Lookahead and the true-peak detector, and a catch stage that is
 #     the reason lookahead never overshoots. A lone lookahead limiter is worse
 #     than none: measured, a 1 ms burst into a -12 dBFS ceiling comes out at
@@ -142,9 +142,9 @@ VENDOR = "PyDevices"
 from . import _component
 
 try:
-    import audiodynamics
+    import audiotone
 except ImportError:      # a stock CircuitPython board, or an old audiodsp
-    audiodynamics = None
+    audiotone = None
 
 
 #: The detector reads `gain_to_db(envelope + 1e-6)` (`audiodsp_dynamics.c:749`),
@@ -225,7 +225,7 @@ class Limiter(_component.Component):
     Peak off and sits 3 dB lower, and a worst-phase tone driven 6 dB into
     it stays under -0.94 dB even between the samples.
 
-    Latency is the lookahead, and so is the tail. It needs `audiodynamics`,
+    Latency is the lookahead, and so is the tail. It needs `audiotone`,
     so a stock CircuitPython board can't run it.
     """
 
@@ -235,7 +235,7 @@ class Limiter(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiodynamics",)
+    REQUIRES = ("audiotone",)
 
     #: A ceiling has no tempo. The class never reads `self._transport()`.
     CAPABILITIES = ()
@@ -316,14 +316,14 @@ class Limiter(_component.Component):
         #: `_apply_lookahead` for why a stage's growth clears it. Made there
         #: if a subclass's `_build` did not, so a planted build still runs.
         self._held = {}
-        self._shape = self._own(audiodynamics.Dynamics(
-            audiodynamics.DYN_COMPRESS,
+        self._shape = self._own(audiotone.Dynamics(
+            audiotone.DYN_COMPRESS,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             ratio=type(self).BRICKWALL_RATIO, attack_ms=0.0))
         self._shape.play(self._source)
-        self._catch = self._own(audiodynamics.Dynamics(
-            audiodynamics.DYN_LIMIT,
+        self._catch = self._own(audiotone.Dynamics(
+            audiotone.DYN_LIMIT,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             attack_ms=0.0, release_ms=_CATCH_RELEASE_MS))

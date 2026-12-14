@@ -43,8 +43,7 @@ try:
 except (ImportError, AttributeError, NameError):   # no os.path natively
     pass
 
-import audiomath                                            # noqa: E402
-import audioroute                                           # noqa: E402
+import audioutility                                         # noqa: E402
 import kit_common as kc                                     # noqa: E402
 import audioeffects                                         # noqa: E402
 
@@ -683,9 +682,9 @@ class Compressed(Octaver):
     """T3 (a): a compressor after the multiply, an envelope of its own."""
 
     def _octave(self, signal, square):
-        import audiodynamics
+        import audiotone
         product = Octaver._octave(self, signal, square)
-        comp = self._own(audiodynamics.Dynamics(
+        comp = self._own(audiotone.Dynamics(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count, threshold_db=-30.0,
             ratio=4.0, attack_ms=1.0, release_ms=100.0))
@@ -717,7 +716,7 @@ class FourthBelow(Octaver):
 
     def _second(self, signal, tick):
         self._spare = tick
-        return self._own(audiomath.SubOctave(
+        return self._own(audioutility.SubOctave(
             signal, order=2, mix=1.0, sample_rate=self._sample_rate,
             channel_count=self._channel_count))
 
@@ -731,10 +730,10 @@ class ToneClocked(Octaver):
 
     def _second(self, signal, tick):
         self._spare = (signal, tick)
-        fan = self._own(audioroute.Splitter(self._tone1, taps=2),
+        fan = self._own(audioutility.Splitter(self._tone1, taps=2),
                         reset=False)
         self._octave1 = fan.tap(0)
-        return self._own(audiomath.SubOctave(
+        return self._own(audioutility.SubOctave(
             fan.tap(1), order=1, mix=1.0, threshold=10.0 ** (-80.0 / 20.0),
             sample_rate=self._sample_rate,
             channel_count=self._channel_count))

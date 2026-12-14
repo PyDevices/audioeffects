@@ -59,10 +59,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import audiocore                                            # noqa: E402
 import audiodelays                                          # noqa: E402
-import audioecho                                            # noqa: E402
+import audiospace                                            # noqa: E402
 import audiofilters                                         # noqa: E402
 import audiomixer                                           # noqa: E402
-import audioroute                                           # noqa: E402
+import audioutility                                           # noqa: E402
 import synthio                                              # noqa: E402
 import kit_ceiling                                          # noqa: E402
 import kit_faults                                           # noqa: E402
@@ -514,7 +514,7 @@ class FilteredHead(MultiTapDelay):
         rate, channels = self._sample_rate, self._channel_count
         self._plant_filtered_head = True
         self._fd.play(self._tap1)
-        split = audioroute.Splitter(self._fd, taps=2)
+        split = audioutility.Splitter(self._fd, taps=2)
         self._filter = audiofilters.Filter(
             filter=synthio.Biquad(synthio.FilterMode.LOW_PASS,
                                   type(self).CORNER_HZ),
@@ -525,7 +525,7 @@ class FilteredHead(MultiTapDelay):
             max_delay_ms=1601, delay_ms=self._tap_ms, decay=0.0, mix=1.0,
             taps=self._head2_taps(), buffer_size=BLOCK * channels * 2,
             sample_rate=rate, channel_count=channels)
-        self._feed2 = audioroute.Port(self._hush)
+        self._feed2 = audioutility.Port(self._hush)
         self._head2.play(self._feed2)
         self._tapnode.taps = self._other_taps()
         self._feed.play(self._hush)
@@ -807,9 +807,9 @@ class Head2OwnLoop(MultiTapDelay):
     def _wire(self, quiet=False):
         rate, channels = self._sample_rate, self._channel_count
         self._plant_head2_loop = True
-        split = audioroute.Splitter(self._tap1, taps=2)
+        split = audioutility.Splitter(self._tap1, taps=2)
         self._fd.play(split.tap(0))
-        self._fd2 = audioecho.FeedbackDelay(
+        self._fd2 = audiospace.FeedbackDelay(
             sample_rate=rate, channel_count=channels,
             max_delay_ms=self._max_lap_ms + 1.0, delay_ms=self._lap_ms,
             feedback=self._feedback, mix=self._feedback,
@@ -820,7 +820,7 @@ class Head2OwnLoop(MultiTapDelay):
             delay_ms=self._tap_ms, decay=0.0, mix=1.0, taps=self._mine(),
             buffer_size=BLOCK * channels * 2, sample_rate=rate,
             channel_count=channels)
-        self._feed2 = audioroute.Port(self._hush)
+        self._feed2 = audioutility.Port(self._hush)
         self._head2.play(self._feed2)
         self._tapnode.taps = self._others()
         self._feed.play(self._hush)
@@ -1288,7 +1288,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(cls.CAPABILITIES, ("tempo_sync",))
         self.assertEqual(cls.LATENCY_SAMPLES, 0)
         self.assertEqual(cls.TIER, _component.AUDIODSP)
-        self.assertEqual(cls.REQUIRES, ("audioecho", "audioroute"))
+        self.assertEqual(cls.REQUIRES, ("audiospace", "audioutility"))
         effect = build()
         self.assertEqual(effect.latency_samples, 0)
         self.assertEqual(effect.patch_index, None)

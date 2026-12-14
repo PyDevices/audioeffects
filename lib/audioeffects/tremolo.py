@@ -24,7 +24,7 @@ test file ties its claim sentences to tests.
 # 0.5–15 Hz (amp patches sit in 3–10 Hz). Depth 0 is a wire. Speed Link
 # makes depth fall as Rate falls, the way one pot moves one RC section.
 #
-# Portability tier: audiodsp (`REQUIRES = ("audiomath",)`). On a stock
+# Portability tier: audiodsp (`REQUIRES = ("audioutility",)`). On a stock
 # CircuitPython board this module imports cleanly and construction raises
 # `ImportError`.
 #
@@ -64,9 +64,9 @@ import math
 from . import _component
 
 try:
-    import audiomath
+    import audioutility
 except ImportError:                     # pragma: no cover - a stock board
-    audiomath = None
+    audioutility = None
 
 import audiocore
 import synthio
@@ -245,7 +245,7 @@ class Tremolo(_component.Component):
     sample, not every block, so at 48 kHz it leaves no block-rate buzz
     within 80 dB of your signal. Latency and tail are zero at every setting.
 
-    **On a board.** The class needs audiodsp's `audiomath`, and on a board
+    **On a board.** The class needs audiodsp's `audioutility`, and on a board
     without it construction raises `ImportError`.
     """
 
@@ -255,7 +255,7 @@ class Tremolo(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiomath",)
+    REQUIRES = ("audioutility",)
 
     CAPABILITIES = ("tempo_sync",)
     _SYNC_MACRO = SYNC
@@ -331,7 +331,7 @@ class Tremolo(_component.Component):
             sample_rate=self._sample_rate,
             channel_count=self._channel_count)
         self._mul = self._own(
-            audiomath.Multiply(
+            audioutility.Multiply(
                 None, None, mix=1.0,
                 sample_rate=self._sample_rate,
                 channel_count=self._channel_count),

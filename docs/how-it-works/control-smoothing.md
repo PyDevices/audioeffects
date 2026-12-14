@@ -22,7 +22,7 @@ going through it. The rest is on the
 
 Every control that scales a signal ramps: Mix, Level, Volume, Output and
 Makeup, a band's gain, a wet or dry gain, and a modulation depth. A move
-walks in a straight line over 20 ms, the time `audioecho.FeedbackDelay`
+walks in a straight line over 20 ms, the time `audiospace.FeedbackDelay`
 already takes for its wow depth. That is short enough to sound like the knob
 you turned, and the lifecycle matrix's step property (below) holds it to not
 clicking.
@@ -42,7 +42,7 @@ A delay's Time is not ramped here: it already glides, at the rate its Glide
 control sets. A filter corner that jumps steps the output too, more quietly
 than a level does. LadderFilter's node walks its cutoff, in octaves, and its
 other settings across the same 20 ms; the corners that still jump come next,
-the same way. LowPass, BandPass and Notch sit on `audiobiquad.Biquad`, which
+the same way. LowPass, BandPass and Notch sit on `audiotone.Biquad`, which
 walks its corner, Q and shape over 20 ms. When Q drops, a notch or a
 band-pass keeps its level through the walk rather than swelling past its
 input. On a narrow or resonant setting the walk still sweeps the filter
@@ -60,12 +60,13 @@ only if the host calls something every block. Built into the node, the ramp
 costs a multiply a sample, runs on every interpreter and every board, and
 reaches anyone using the bare nodes too, CircuitPython users included.
 
-The nodes that walk are `audiomixer.Mixer`'s voice levels (its `level_ramp`),
-the Waveshaper's `mix` and `post_gain`, the Biquad's and the AllPass's `mix`,
-the Dynamics node's makeup, the FeedbackDelay's and `audioverb.Tank`'s
-`mix`, `audiodelays.Flanger`'s `mix` (its `mix_ramp`, which is 0 unless a
-class sets it) and `audiomath.Multiply`'s `mix`. An
-`audioroute.Port` told `play(source, after=frames)` keeps playing what it
+The settings that walk are the voice levels on `audiomixer.Mixer`,
+`mix` and `post_gain` on `audiotone.Waveshaper`, makeup gain on
+`audiotone.Dynamics`, and `mix` on `audiotone.Biquad`, `audiotone.AllPass`,
+`audiospace.FeedbackDelay`, `audiospace.Tank`, `audiodelays.Flanger` and
+`audioutility.Multiply`. The mixer uses `level_ramp`. The flanger uses
+`mix_ramp`, which is 0 unless a class sets it. An
+`audioutility.Port` told `play(source, after=frames)` keeps playing what it
 plays until a walk has landed, which is how Mix 0 switches to the source
 without a cut.
 

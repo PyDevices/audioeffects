@@ -29,9 +29,9 @@ import os
 import sys
 import unittest
 
-import audiobiquad
 import audiocore
 import audiofilters
+import audiotone
 import synthio
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "support"))
@@ -91,7 +91,7 @@ def pcm(node, frames, channels=2):
 
     Counting *calls* rather than frames is what made the first version of
     the ported-biquad fault below read green: `audiofilters.Filter` returns
-    512 frames a call where an `audiobiquad` section returns fewer, so a
+    512 frames a call where an `audiotone.Biquad` section returns fewer, so a
     fixed block count walked past the end of the probe, and a `Filter` whose
     source is exhausted memsets its output without running the biquads at
     all (the dossier's A3).
@@ -172,7 +172,7 @@ class BandPassNumerator(Notch):
 
     def _build(self, *arguments, **keywords):
         Notch._build(self, *arguments, **keywords)
-        self._fundamental.mode = audiobiquad.BAND_PASS
+        self._fundamental.mode = audiotone.BAND_PASS
 
 
 class SharedHarmonicQ(Notch):
@@ -223,7 +223,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(Notch.CAPABILITIES, ())
         self.assertEqual(Notch.LATENCY_SAMPLES, 0)
         self.assertEqual(Notch.TIER, _component.AUDIODSP)
-        self.assertEqual(Notch.REQUIRES, ("audiobiquad",))
+        self.assertEqual(Notch.REQUIRES, ("audiotone",))
 
     def test_every_patch_notches_where_its_comment_says(self):
         effect = Notch.create(silence(), SAMPLE_RATE)
@@ -509,8 +509,8 @@ class EveryPlantedFaultIsOutOfTheSurfacesReach(unittest.TestCase):
     def test_the_band_pass_numerator_is_a_mode_no_macro_selects(self):
         checked = self._check(BandPassNumerator,
                               lambda e: e._fundamental.mode)
-        self.assertEqual(checked["clean"], audiobiquad.NOTCH)
-        self.assertEqual(checked["target"], audiobiquad.BAND_PASS)
+        self.assertEqual(checked["clean"], audiotone.NOTCH)
+        self.assertEqual(checked["target"], audiotone.BAND_PASS)
 
     def test_the_shared_harmonic_q_is_a_ratio_the_clamp_never_reaches(self):
         # The doubling is clamped at MAX_Q, so the ratio falls to 60/32 =
@@ -612,7 +612,7 @@ class ThePlayersText(unittest.TestCase):
             notch_module.Notch, SAMPLE_RATE, delayed=True))
 
     def test_construction_needs_audiobiquad(self):
-        self.assertEqual(notch_module.Notch.REQUIRES, ("audiobiquad",))
+        self.assertEqual(notch_module.Notch.REQUIRES, ("audiotone",))
         self.assertEqual(kit_player.missing_module_problems(
             notch_module.Notch, SAMPLE_RATE), [])
 

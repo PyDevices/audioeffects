@@ -63,7 +63,7 @@ DC_QUIET_FRAMES: int
 class _MixAsLevel:
     """A filter's `mix` under the name a mixer voice gives its level, so
     `Component._rearm_from` can hold it at the dry and let it walk back
-    with the voices: `audiobiquad.Biquad` walks a `mix` move over 20 ms."""
+    with the voices: `audiotone.Biquad` walks a `mix` move over 20 ms."""
 
     def __init__(self, node) -> None: ...
     @property
@@ -102,8 +102,8 @@ class Overdrive(_component.Component):
     **Levels.** Keep the input under -1 dBFS and the shipped patches stay
     off the rails; anywhere on the panel, keep it under -6 dBFS.
 
-    **On a board.** The class needs audiodsp's `audioshaper`, `audiobiquad`
-    and `audioroute`, and on a board without them construction raises
+    **On a board.** The class needs audiodsp's `audiotone` and
+    `audioutility`, and on a board without them construction raises
     `ImportError`.
     """
 

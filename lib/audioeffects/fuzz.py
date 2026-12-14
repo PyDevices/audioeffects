@@ -109,8 +109,8 @@ test file ties its claim sentences to tests.
 # 48 kHz. At Phase 7, listen at full Fuzz on a high note for a thin metallic
 # ring that does not move with the note.
 #
-# Portability tier: audiodsp (`REQUIRES = ("audioshaper", "audiobiquad",
-# "audioroute")`). On a stock CircuitPython board this module imports and
+# Portability tier: audiodsp (`REQUIRES = ("audiotone",
+# "audioutility")`). On a stock CircuitPython board this module imports and
 # construction raises `ImportError`.
 #
 # Cost, palette, reference patch 0 (germanium, oversample 8), re-derived
@@ -262,17 +262,13 @@ VENDOR = "PyDevices"
 from array import array
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:                     # pragma: no cover - a stock board
-    audiobiquad = None
+    audiotone = None
 try:
-    import audioshaper
+    import audioutility
 except ImportError:
-    audioshaper = None
-try:
-    import audioroute
-except ImportError:
-    audioroute = None
+    audioutility = None
 
 import audiocore
 import audiomixer
@@ -580,7 +576,7 @@ def _patch(*engineering):
 
 
 # audiodsp CPython binding documents these; the native MP/CP modules do not
-# export the dict. Same numbers as audioshaper.GROUP_DELAY_SAMPLES.
+# export the dict. Same numbers as audiotone.GROUP_DELAY_SAMPLES.
 _GROUP_DELAY_SAMPLES = {1: 0.0, 2: 2.2, 4: 3.3, 8: 3.9}
 
 
@@ -684,7 +680,7 @@ class Fuzz(_component.Component):
     77 % of a block and the costliest patch at 78 %. Fuzz - lean shapes at
     x2 and was measured at 33 %, so play it when you stack effects.
 
-    It needs `audioshaper`, `audiobiquad` and `audioroute`, so a stock
+    It needs `audiotone` and `audioutility`, so a stock
     CircuitPython board can't run it.
     """
 
@@ -694,7 +690,7 @@ class Fuzz(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioshaper", "audiobiquad", "audioroute")
+    REQUIRES = ("audiotone", "audioutility")
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 4
@@ -805,14 +801,14 @@ class Fuzz(_component.Component):
             # difference; the fix round then folded all three poles in front
             # of the shaper, which left **nothing blocking the clipper's own
             # offset** (audiocomponents#74, second audit).
-            hp_a = self._own(audiobiquad.Biquad(
-                mode=audiobiquad.HIGH_PASS, frequency=self._hz(HP_A_HZ),
+            hp_a = self._own(audiotone.Biquad(
+                mode=audiotone.HIGH_PASS, frequency=self._hz(HP_A_HZ),
                 Q=HP_A_Q, sample_rate=rate, channel_count=channels))
             hp_a.play(self._source)
             self._head = hp_a
             self._head_consumers = ()
-            hp_b = self._own(audiobiquad.Biquad(
-                mode=audiobiquad.HIGH_PASS, frequency=self._hz(HP_B_HZ),
+            hp_b = self._own(audiotone.Biquad(
+                mode=audiotone.HIGH_PASS, frequency=self._hz(HP_B_HZ),
                 Q=HP_B_Q, sample_rate=rate, channel_count=channels))
             self._hps = [hp_a, hp_b]
 
@@ -821,7 +817,7 @@ class Fuzz(_component.Component):
             # int16 (audiocomponents#77), and this puts the collector volts
             # back. Level, Load and Mix ride the node's own `post_gain` and
             # `mix`, so the whole dry/wet blend costs no node at all.
-            shaper = self._own(audioshaper.Waveshaper(
+            shaper = self._own(audiotone.Waveshaper(
                 sample_rate=rate, channel_count=channels,
                 curve=curve_h, oversample=oversample,
                 pre_gain=1.0, post_gain=GERMANIUM_SCALE, mix=1.0, bias=0.0))
@@ -834,7 +830,7 @@ class Fuzz(_component.Component):
             self._charge_wiring.append((shaper, hp_a))
             self._shapers = [shaper]
             if self._lean_oversample < oversample:
-                self._lean = self._own(audioshaper.Waveshaper(
+                self._lean = self._own(audiotone.Waveshaper(
                     sample_rate=rate, channel_count=channels,
                     curve=curve_h, oversample=self._lean_oversample,
                     pre_gain=1.0, post_gain=GERMANIUM_SCALE, mix=1.0,
@@ -849,28 +845,28 @@ class Fuzz(_component.Component):
             # `cascade` keeps its input splitter, because its dry leg has to
             # reach the sum *past* a tone stack the wet legs go through.
             self._split = self._own(
-                audioroute.Splitter(source=self._source, taps=2), reset=False)
+                audioutility.Splitter(source=self._source, taps=2), reset=False)
             self._head = self._split
             self._dry = self._own(self._split.tap(0), reset=False)
             wet_in = self._own(self._split.tap(1), reset=False)
-            hp_in = self._own(audiobiquad.Biquad(
-                mode=audiobiquad.HIGH_PASS, frequency=self._hz(14.0),
+            hp_in = self._own(audiotone.Biquad(
+                mode=audiotone.HIGH_PASS, frequency=self._hz(14.0),
                 Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
             hp_in.play(wet_in)
             self._head_consumers = ((hp_in, wet_in),)
             self._hps.append(hp_in)
-            shaper1 = self._own(audioshaper.Waveshaper(
+            shaper1 = self._own(audiotone.Waveshaper(
                 sample_rate=rate, channel_count=channels,
                 curve=curve_h, oversample=oversample,
                 pre_gain=1.0, post_gain=1.0, mix=1.0, bias=0.0))
             shaper1.play(self._quiet)
             self._charge_wiring.append((shaper1, hp_in))
-            hp_mid = self._own(audiobiquad.Biquad(
-                mode=audiobiquad.HIGH_PASS, frequency=self._hz(31.0),
+            hp_mid = self._own(audiotone.Biquad(
+                mode=audiotone.HIGH_PASS, frequency=self._hz(31.0),
                 Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
             hp_mid.play(shaper1)
             self._hps.append(hp_mid)
-            shaper2 = self._own(audioshaper.Waveshaper(
+            shaper2 = self._own(audiotone.Waveshaper(
                 sample_rate=rate, channel_count=channels,
                 curve=curve_h, oversample=oversample,
                 pre_gain=1.0, post_gain=1.0, mix=1.0, bias=0.0))
@@ -888,24 +884,24 @@ class Fuzz(_component.Component):
             # on `cascade` and **0.011 dB at 100 Hz**; what it takes with
             # it is C3's and C4's Bias clauses, restated below and in the
             # pack.
-            self._cascade_out_hp = self._own(audiobiquad.Biquad(
-                mode=audiobiquad.HIGH_PASS,
+            self._cascade_out_hp = self._own(audiotone.Biquad(
+                mode=audiotone.HIGH_PASS,
                 frequency=self._hz(CASCADE_OUT_HP_HZ),
                 Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
             self._cascade_out_hp.play(shaper2)
             self._hps.append(self._cascade_out_hp)
             self._charge_tap = self._cascade_out_hp
             self._tone_split = self._own(
-                audioroute.Splitter(source=self._cascade_out_hp, taps=2),
+                audioutility.Splitter(source=self._cascade_out_hp, taps=2),
                 reset=False)
             tap_lp = self._own(self._tone_split.tap(0), reset=False)
             tap_hp = self._own(self._tone_split.tap(1), reset=False)
-            self._tone_lp = self._own(audiobiquad.Biquad(
-                mode=audiobiquad.LOW_PASS, frequency=self._hz(TONE_LP_HZ),
+            self._tone_lp = self._own(audiotone.Biquad(
+                mode=audiotone.LOW_PASS, frequency=self._hz(TONE_LP_HZ),
                 Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
             self._tone_lp.play(tap_lp)
-            self._tone_hp = self._own(audiobiquad.Biquad(
-                mode=audiobiquad.HIGH_PASS, frequency=self._hz(TONE_HP_HZ),
+            self._tone_hp = self._own(audiotone.Biquad(
+                mode=audiotone.HIGH_PASS, frequency=self._hz(TONE_HP_HZ),
                 Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
             self._tone_hp.play(tap_hp)
             # Three voices, one summing point: the two tone arms and the dry
@@ -924,8 +920,8 @@ class Fuzz(_component.Component):
                 sample_rate=rate, channel_count=channels), reset=False)
             head = self._tone_mix
 
-        self._tilt = self._own(audiobiquad.Biquad(
-            mode=audiobiquad.HIGH_SHELF, frequency=self._hz(TILT_HZ),
+        self._tilt = self._own(audiotone.Biquad(
+            mode=audiotone.HIGH_SHELF, frequency=self._hz(TILT_HZ),
             Q=BUTTER_Q, gain_db=0.0, sample_rate=rate,
             channel_count=channels))
         self._tilt.play(head)

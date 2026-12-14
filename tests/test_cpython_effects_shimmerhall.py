@@ -276,7 +276,7 @@ class LateDry(ShimmerHall):
 
     def _dry_source(self):
         rate = self._sample_rate
-        line = self._own(_module.audioecho.FeedbackDelay(
+        line = self._own(_module.audiospace.FeedbackDelay(
             sample_rate=rate, channel_count=self._channel_count,
             max_delay_ms=_module.LINE_MS,
             delay_frames=law_frames(self._value(BLOOM_I), rate),
@@ -899,7 +899,7 @@ class TheSurface(TestCase):
         self.assertEqual(ShimmerHall.MACRO_MODES[0], "TOGGLE")
         self.assertEqual(ShimmerHall.TIER, _component.AUDIODSP)
         self.assertEqual(ShimmerHall.REQUIRES,
-                         ("audioroute", "audioecho", "audioverb"))
+                         ("audioutility", "audiospace"))
         self.assertEqual(ShimmerHall.CAPABILITIES, ())
         self.assertEqual(ShimmerHall.LATENCY_SAMPLES, 0)
         self.assertEqual([ShimmerHall.PATCHES[i][0] for i in range(7)],

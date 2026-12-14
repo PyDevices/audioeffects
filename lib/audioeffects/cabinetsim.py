@@ -26,14 +26,14 @@ test file ties its claim sentences to tests.
 # have, a hotter low mid, and a designed 100-300 Hz cancellation notch. Mix 0
 # is the Tier 1 wire.
 #
-# Portability: audiodsp. Eight `audiobiquad.Biquad`. Tone at 20-230 Hz is
+# Portability: audiodsp. Eight `audiotone.Biquad`. Tone at 20-230 Hz is
 # below the ~300 Hz floor where Q15 `synthio.Biquad` is honest (audiodsp#77),
 # so this is not stock. The clipper nodes are unused.
 #
 # Cost. Palette sum at patch 0, eight live sections, Mix 1: 0.800 / 1.352 ms
 # -> 15 % / 26 % of a 5.333 ms stereo block (dossier §3). No lean patch.
 # No extra source-pull. The boards measured 17.1 % / 27.7 % on 2026-09-17:
-# the palette's `audiobiquad.Biquad` row prices ONE node whose upstream is the
+# the palette's `audiotone.Biquad` row prices ONE node whose upstream is the
 # measuring harness, and the eighth node of a serial chain costs more than the
 # first (0.1138 / 0.1848 ms per section here). That gap is the row, not this
 # graph - there is no Splitter, no Mixer, no second source and no per-block
@@ -162,7 +162,7 @@ test file ties its claim sentences to tests.
 # The class docstring before the player's text, kept for its figures.
 # Its -11 and -5 dBFS are the pack's, which the ceilings below replace.
 #
-# A designed 4x12 / 1x12 cabinet. Eight `audiobiquad` sections;
+# A designed 4x12 / 1x12 cabinet. Eight `audiotone.Biquad` sections;
 # audiodsp tier; zero latency unless a user impulse is loaded.
 #
 # This cabinet clips above -11 dBFS, and at the constructor default
@@ -179,9 +179,9 @@ test file ties its claim sentences to tests.
 VENDOR = "PyDevices"
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:
-    audiobiquad = None
+    audiotone = None
 
 from . import _component
 
@@ -301,7 +301,7 @@ class CabinetSim(_component.Component):
     the lowest Low Cut.
 
     **Your own impulse.** Pass `impulse=` some int16 frames and it convolves
-    that instead, which needs `audioconvolve`. The tail then grows by the
+    that instead, which needs `audiospace`. The tail then grows by the
     impulse's length.
 
     **Macros.** Each macro takes the 128 MIDI positions, and a fractional
@@ -312,7 +312,7 @@ class CabinetSim(_component.Component):
     block. The Effect controls page lists what the knobs span and the
     patches.
 
-    It needs `audiobiquad`, so a stock CircuitPython board can't run it.
+    It needs `audiotone`, so a stock CircuitPython board can't run it.
     """
 
     NAME = 'CabinetSim'
@@ -321,7 +321,7 @@ class CabinetSim(_component.Component):
     VERSION = '0.3.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiobiquad",)
+    REQUIRES = ("audiotone",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -483,12 +483,12 @@ class CabinetSim(_component.Component):
 
         if impulse is not None:
             try:
-                import audioconvolve
+                import audiospace
             except ImportError:
                 raise ImportError(
-                    "CabinetSim(impulse=...) needs audioconvolve, which a "
+                    "CabinetSim(impulse=...) needs audiospace, which a "
                     "stock CircuitPython board does not have")
-            node = audioconvolve.Convolver(
+            node = audiospace.Convolver(
                 impulse=impulse, impulse_channels=1,
                 sample_rate=rate, channel_count=channels,
                 mix=1.0)
@@ -501,19 +501,19 @@ class CabinetSim(_component.Component):
             self._shelf_a = self._shelf_b = None
         else:
             def section(mode):
-                node = audiobiquad.Biquad(
+                node = audiotone.Biquad(
                     mode=mode, frequency=1000.0, Q=HP_Q, gain_db=0.0,
                     mix=0.0, sample_rate=rate, channel_count=channels)
                 return self._own(node)
 
-            self._hp_a = section(audiobiquad.HIGH_PASS)
-            self._hp_b = section(audiobiquad.HIGH_PASS)
-            self._hp_or_notch = section(audiobiquad.HIGH_PASS)
-            self._body = section(audiobiquad.PEAKING_EQ)
-            self._peak_a = section(audiobiquad.PEAKING_EQ)
-            self._peak_b = section(audiobiquad.PEAKING_EQ)
-            self._shelf_a = section(audiobiquad.HIGH_SHELF)
-            self._shelf_b = section(audiobiquad.HIGH_SHELF)
+            self._hp_a = section(audiotone.HIGH_PASS)
+            self._hp_b = section(audiotone.HIGH_PASS)
+            self._hp_or_notch = section(audiotone.HIGH_PASS)
+            self._body = section(audiotone.PEAKING_EQ)
+            self._peak_a = section(audiotone.PEAKING_EQ)
+            self._peak_b = section(audiotone.PEAKING_EQ)
+            self._shelf_a = section(audiotone.HIGH_SHELF)
+            self._shelf_b = section(audiotone.HIGH_SHELF)
 
             upstream = self._source
             for node in self._nodes:
@@ -552,8 +552,8 @@ class CabinetSim(_component.Component):
         if mix <= 0.0:
             node.mix = 0.0
             return
-        shaped = mode in (audiobiquad.PEAKING_EQ, audiobiquad.LOW_SHELF,
-                          audiobiquad.HIGH_SHELF, audiobiquad.NOTCH)
+        shaped = mode in (audiotone.PEAKING_EQ, audiotone.LOW_SHELF,
+                          audiotone.HIGH_SHELF, audiotone.NOTCH)
         if shaped and abs(gain_db) < FLAT_DB:
             node.mix = 0.0
             return
@@ -586,27 +586,27 @@ class CabinetSim(_component.Component):
         top = self._value(5)
         air = self._value(6)
 
-        self._push(self._hp_a, audiobiquad.HIGH_PASS, low_cut, HP_Q, 0.0,
+        self._push(self._hp_a, audiotone.HIGH_PASS, low_cut, HP_Q, 0.0,
                    blend)
-        self._push(self._hp_b, audiobiquad.HIGH_PASS, low_cut, HP_Q, 0.0,
+        self._push(self._hp_b, audiotone.HIGH_PASS, low_cut, HP_Q, 0.0,
                    blend)
         if combo:
-            self._push(self._hp_or_notch, audiobiquad.PEAKING_EQ, NOTCH_HZ,
+            self._push(self._hp_or_notch, audiotone.PEAKING_EQ, NOTCH_HZ,
                        NOTCH_Q, NOTCH_DB, blend)
-            self._push(self._body, audiobiquad.PEAKING_EQ, COMBO_BODY_HZ,
+            self._push(self._body, audiotone.PEAKING_EQ, COMBO_BODY_HZ,
                        COMBO_BODY_Q, body_db + COMBO_BODY_BIAS, blend)
         else:
-            self._push(self._hp_or_notch, audiobiquad.HIGH_PASS, low_cut,
+            self._push(self._hp_or_notch, audiotone.HIGH_PASS, low_cut,
                        HP_Q, 0.0, blend)
-            self._push(self._body, audiobiquad.PEAKING_EQ, STACK_BODY_HZ,
+            self._push(self._body, audiotone.PEAKING_EQ, STACK_BODY_HZ,
                        STACK_BODY_Q, body_db + STACK_BODY_BIAS, blend)
-        self._push(self._peak_a, audiobiquad.PEAKING_EQ,
+        self._push(self._peak_a, audiotone.PEAKING_EQ,
                    breakup * PEAK_A_RATIO, PEAK_A_Q, bite, blend)
-        self._push(self._peak_b, audiobiquad.PEAKING_EQ,
+        self._push(self._peak_b, audiotone.PEAKING_EQ,
                    breakup * PEAK_B_RATIO, PEAK_B_Q, bite, blend)
-        self._push(self._shelf_a, audiobiquad.HIGH_SHELF,
+        self._push(self._shelf_a, audiotone.HIGH_SHELF,
                    top * SHELF1_RATIO, SHELF1_Q, air, blend)
-        self._push(self._shelf_b, audiobiquad.HIGH_SHELF,
+        self._push(self._shelf_b, audiotone.HIGH_SHELF,
                    top * SHELF2_RATIO, SHELF2_Q, air * SHELF2_GAIN_FRAC,
                    blend)
 

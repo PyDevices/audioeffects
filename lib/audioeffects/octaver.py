@@ -18,13 +18,11 @@ import audiocore
 from . import _component
 
 try:
-    import audiobiquad
-    import audiomath
     import audiomixer
-    import audioroute
-    import audioshaper
+    import audiotone
+    import audioutility
 except ImportError:                     # pragma: no cover - a stock board
-    audiobiquad = audiomath = audiomixer = audioroute = audioshaper = None
+    audiomixer = audiotone = audioutility = None
 
 
 DIRECT_I, OCTAVE1_I, OCTAVE2_I, TRACKING_I, TONE1_I, TONE2_I, SENS_I = \
@@ -214,7 +212,7 @@ class Octaver(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioroute", "audiobiquad", "audioshaper", "audiomath")
+    REQUIRES = ("audioutility", "audiotone")
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -280,7 +278,7 @@ class Octaver(_component.Component):
         # goes. Handing out the source itself skipped what the adapter, the
         # Splitter and the dry voice had read ahead whenever the host's
         # buffers were not 256 frames.
-        self._adapter = self._own(audioroute.MidSide(
+        self._adapter = self._own(audioutility.MidSide(
             width=1.0, sample_rate=rate, channel_count=channels),
             reset=False)
         self._adapter.play(self._source)
@@ -290,10 +288,10 @@ class Octaver(_component.Component):
         # zeros per pull, which the arming pull drops (`_arm`): arming
         # takes nothing from the source, so no voice ever holds a block the
         # wire would skip.
-        self._hush = self._own(audioroute.MidSide(
+        self._hush = self._own(audioutility.MidSide(
             width=1.0, sample_rate=rate, channel_count=channels),
             reset=False)
-        self._in = self._own(audioroute.Port(self._hush), reset=False)
+        self._in = self._own(audioutility.Port(self._hush), reset=False)
 
         # One Splitter, three legs: the dry voice, the signal the octaves
         # are made of, and the clock that says when to turn it over. The
@@ -301,15 +299,15 @@ class Octaver(_component.Component):
         # what it divides, so a tracking filter in front of it would darken
         # the octave too (12 dB from E2 to G3, measured on the card's
         # probes).
-        split = self._own(audioroute.Splitter(self._in, taps=3),
+        split = self._own(audioutility.Splitter(self._in, taps=3),
                           reset=False)
         self._dry = split.tap(0)
         self._allpass = None
         self._clock = []
         self._mean = []
-        signal = self._own(audioroute.Splitter(
+        signal = self._own(audioutility.Splitter(
             self._signal_leg(split.tap(1)), taps=2), reset=False)
-        ticks = self._own(audioroute.Splitter(
+        ticks = self._own(audioutility.Splitter(
             self._clock_leg(split.tap(2)), taps=2), reset=False)
         self._divider = self._first(ticks.tap(0))
         self._product = self._octave(signal.tap(0), self._divider)
@@ -337,7 +335,7 @@ class Octaver(_component.Component):
         # forwards nothing. A host's reset of the output (a mixer voice's
         # `play()` does one) would otherwise reach the Mixer, and
         # CircuitPython's own Mixer drops its voices' blocks on one.
-        self._tail = self._own(audioroute.MidSide(
+        self._tail = self._own(audioutility.MidSide(
             self._mixer, width=1.0, sample_rate=rate,
             channel_count=channels), reset=False)
         #: Where `audiocore.get_buffer` is compiled out, the one-voice
@@ -386,7 +384,7 @@ class Octaver(_component.Component):
         Q 0.5 sections are four coincident real poles, whose phase is
         exactly this cascade's, so the square turns over on the signal's own
         zero crossings and the octave keeps the multiplication's balance."""
-        self._allpass = self._own(audiobiquad.AllPass(
+        self._allpass = self._own(audiotone.AllPass(
             stages=2, frequency=90.0, feedback=0.0, mix=1.0,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count))
@@ -398,7 +396,7 @@ class Octaver(_component.Component):
         the same crossings; a mono one runs on the tap."""
         if self._channel_count != 2:
             return tap
-        mid = self._own(audioroute.MidSide(
+        mid = self._own(audioutility.MidSide(
             width=0.0, sample_rate=self._sample_rate, channel_count=2))
         mid.play(tap)
         return mid
@@ -409,15 +407,15 @@ class Octaver(_component.Component):
         under Sensitivity and over 18 dB under it, zero below that."""
         clock = self._mid(tap)
         for _ in range(2):
-            section = self._own(audiobiquad.Biquad(
-                mode=audiobiquad.LOW_PASS, frequency=90.0, Q=CLOCK_Q,
+            section = self._own(audiotone.Biquad(
+                mode=audiotone.LOW_PASS, frequency=90.0, Q=CLOCK_Q,
                 mix=1.0, sample_rate=self._sample_rate,
                 channel_count=self._channel_count))
             section.play(clock)
             clock = section
             self._clock.append(section)
         clock = self._centre(clock)
-        self._comparator = self._own(audioshaper.Waveshaper(
+        self._comparator = self._own(audiotone.Waveshaper(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count, curve=self._curve(),
             oversample=1, mix=1.0, pre_gain=self._pre_gain(DEFAULTS[SENS_I]),
@@ -436,10 +434,10 @@ class Octaver(_component.Component):
         offset the clock carries."""
         rate = self._sample_rate
         channels = self._channel_count
-        split = self._own(audioroute.Splitter(clock, taps=2), reset=False)
+        split = self._own(audioutility.Splitter(clock, taps=2), reset=False)
         mean = split.tap(1)
         for _ in range(MEAN_POLES):
-            pole = self._own(audiobiquad.AllPass(
+            pole = self._own(audiotone.AllPass(
                 stages=1, frequency=MEAN_HZ, feedback=0.0, mix=0.5,
                 sample_rate=rate, channel_count=channels))
             pole.play(mean)
@@ -448,7 +446,7 @@ class Octaver(_component.Component):
         minus_one = self._own(audiocore.RawSample(
             array("h", [-32768] * (2 * channels)),
             sample_rate=rate, channel_count=channels), reset=False)
-        negative = self._own(audiomath.Multiply(
+        negative = self._own(audioutility.Multiply(
             mean, minus_one, mix=1.0, sample_rate=rate,
             channel_count=channels))
         # Not reset, as the output mixer: no voice holds a block between
@@ -468,11 +466,11 @@ class Octaver(_component.Component):
         The divider turns over on the ticks, and the gate after it takes
         them out, so what reaches the multiply is the divider's square on
         the rails and exact zero elsewhere."""
-        divider = self._own(audiomath.SubOctave(
+        divider = self._own(audioutility.SubOctave(
             tap, order=order, mix=1.0, threshold=CLOCK_THRESHOLD,
             hold_ms=CLOCK_HOLD_MS, sample_rate=self._sample_rate,
             channel_count=self._channel_count))
-        gate = self._own(audioshaper.Waveshaper(
+        gate = self._own(audiotone.Waveshaper(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count, curve=gate_curve(),
             oversample=1, mix=1.0, pre_gain=1.0, post_gain=1.0))
@@ -493,7 +491,7 @@ class Octaver(_component.Component):
         return self._multiply(signal, square)
 
     def _multiply(self, signal, square):
-        return self._own(audiomath.Multiply(
+        return self._own(audioutility.Multiply(
             signal, square, mix=1.0, sample_rate=self._sample_rate,
             channel_count=self._channel_count))
 
@@ -504,8 +502,8 @@ class Octaver(_component.Component):
 
     def _tone(self, source, hz):
         """A Tone low-pass on `source`."""
-        node = self._own(audiobiquad.Biquad(
-            mode=audiobiquad.LOW_PASS, frequency=hz, Q=TONE_Q, mix=1.0,
+        node = self._own(audiotone.Biquad(
+            mode=audiotone.LOW_PASS, frequency=hz, Q=TONE_Q, mix=1.0,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count))
         node.play(source)

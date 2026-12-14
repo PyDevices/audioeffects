@@ -331,7 +331,7 @@ class Tier1(unittest.TestCase):
 
     def test_tail_reaches_exact_zero_at_every_band(self):
         """TAIL. Burst then silence; the last non-zero frame and the residual
-        after it. `audiobiquad`'s float state is flushed below 1e-20, which is
+        after it. the float state in `audiotone.Biquad` is flushed below 1e-20, which is
         the whole reason this class is not on the ported biquad."""
         for centre in (60.0, 400.0, 3000.0):
             data = burst(centre, amp(-3.0), 9600, 158400, 4800)
@@ -595,7 +595,7 @@ class Surface(unittest.TestCase):
         self.assertGreater(len(cls.PATCHES), 1)
         self.assertEqual(cls.TIER, _component.AUDIODSP)
         self.assertEqual(cls.REQUIRES,
-                         ("audiobiquad", "audiodynamics", "audioroute"))
+                         ("audiotone", "audioutility"))
 
     def test_listen_solos_the_processed_band(self):
         effect, _ = build(sine(750.0, amp(-10.0), 24000))
@@ -888,9 +888,8 @@ class PlantedFaults(unittest.TestCase):
 
         Built here rather than mutated, because the Splitter's source is
         fixed at construction."""
-        import audiobiquad
-        import audiodynamics
-        import audioroute
+        import audiotone
+        import audioutility
         import audiomixer
 
         def sum_of_a_split(guarded):
@@ -914,17 +913,17 @@ class PlantedFaults(unittest.TestCase):
                 head.play(source, loop=False)
             else:
                 head = source
-            split = audioroute.Splitter(head, taps=3)
-            notch = audiobiquad.Biquad(mode=audiobiquad.NOTCH,
+            split = audioutility.Splitter(head, taps=3)
+            notch = audiotone.Biquad(mode=audiotone.NOTCH,
                                        frequency=3000.0, Q=2.0,
                                        sample_rate=RATE, channel_count=2)
-            band = audiobiquad.Biquad(mode=audiobiquad.BAND_PASS,
+            band = audiotone.Biquad(mode=audiotone.BAND_PASS,
                                       frequency=3000.0, Q=2.0,
                                       sample_rate=RATE, channel_count=2)
             notch.play(split.tap(1))
             band.play(split.tap(2))
-            cell = audiodynamics.Dynamics(
-                audiodynamics.DYN_COMPRESS, sample_rate=RATE,
+            cell = audiotone.Dynamics(
+                audiotone.DYN_COMPRESS, sample_rate=RATE,
                 channel_count=2, threshold_db=-30.0, ratio=4.0)
             cell.play(band)
             mixer = audiomixer.Mixer(voice_count=3, sample_rate=RATE,
@@ -1185,7 +1184,7 @@ CLAIMS = (
      "too.",
      ("Tier1.test_tail_reaches_exact_zero_at_every_band",
       "TheTailAfterAMove.test_the_ring_ends_inside_the_bound")),
-    ("It needs `audiobiquad`, `audiodynamics` and `audioroute`, so a stock "
+    ("It needs `audiotone` and `audioutility`, so a stock "
      "CircuitPython board can't run it.",
      ("TheClaims.test_construction_needs_its_three_modules",)),
 )

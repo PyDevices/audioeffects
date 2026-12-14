@@ -122,8 +122,8 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "support"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-import audioconvolve                                        # noqa: E402
 import audiocore                                            # noqa: E402
+import audiospace                                        # noqa: E402
 import kit_faults                                           # noqa: E402
 import kit_probes as probes                                 # noqa: E402
 from audioeffects import _component                         # noqa: E402
@@ -1041,7 +1041,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(len(cls.PATCHES), 8)
         self.assertEqual(cls.CAPABILITIES, ())
         self.assertEqual(cls.TIER, _component.AUDIODSP)
-        self.assertEqual(cls.REQUIRES, ("audioconvolve",))
+        self.assertEqual(cls.REQUIRES, ("audiospace",))
         effect = build()
         self.assertEqual(effect.capabilities, ())
         self.assertEqual(effect.patch_index, 0)
@@ -1152,7 +1152,7 @@ class TheSurface(unittest.TestCase):
         with self.assertRaises(IndexError):
             effect.set_macro(6, 0)
         # A patch sets Mix and leaves the synthesis positions inert.
-        with mock.patch.object(audioconvolve.Convolver, "synthesize") as s:
+        with mock.patch.object(audiospace.Convolver, "synthesize") as s:
             effect.program_change(6)
             self.assertEqual(s.call_count, 0)
         self.assertAlmostEqual(effect.get_macro(MIX_I), 76, places=9)
@@ -1262,9 +1262,9 @@ class ResynthesisIsDeduplicated(unittest.TestCase):
     none for a move that lands on the room already loaded, or for Mix."""
 
     def count(self, action):
-        with mock.patch.object(audioconvolve.Convolver, "synthesize",
+        with mock.patch.object(audiospace.Convolver, "synthesize",
                                autospec=True,
-                               side_effect=audioconvolve.Convolver.synthesize
+                               side_effect=audiospace.Convolver.synthesize
                                ) as spy:
             result = action()
         return spy.call_count, result

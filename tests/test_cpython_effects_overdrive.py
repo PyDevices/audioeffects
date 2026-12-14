@@ -305,7 +305,7 @@ class TestOverdrive(unittest.TestCase):
         with open(rebuilt.__file__, encoding="utf-8") as handle:
             text = handle.read()
         self.assertNotIn("audiofilters.Distortion", text)
-        self.assertIn("audioshaper.Waveshaper", text)
+        self.assertIn("audiotone.Waveshaper", text)
 
     def test_capabilities_and_tail_match_what_was_built(self):
         effect = build(probe=probes.silence(256, 2), frames=256)
@@ -947,7 +947,7 @@ class TestOverdriveSourceShapes(unittest.TestCase):
         blocks. The input `MidSide` adapter re-blocks it. Without that
         adapter this probe renders **silence from the first pull** while
         every `ArraySource` test in this file still passes; the mechanism
-        inside `audioroute.Splitter` is not established here, the
+        inside `audioutility.Splitter` is not established here, the
         reproduction is.
         """
         import audiocore
@@ -1332,7 +1332,7 @@ KIT_PLANTS = {
 class ThePlayersText(unittest.TestCase):
     def test_construction_needs_its_three_modules(self):
         self.assertEqual(rebuilt.Overdrive.REQUIRES,
-                         ("audioshaper", "audiobiquad", "audioroute"))
+                         ("audiotone", "audioutility"))
         self.assertEqual(kit_player.missing_module_problems(
             rebuilt.Overdrive, 48000), [])
 

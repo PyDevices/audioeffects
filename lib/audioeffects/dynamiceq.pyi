@@ -49,7 +49,7 @@ class DynamicEQ(_component.Component):
     **Latency and tail.** It adds no latency at any setting. The tail
     reaches exact zero inside `tail_samples`, after a knob move too.
 
-    It needs `audiobiquad`, `audiodynamics` and `audioroute`, so a stock
+    It needs `audiotone` and `audioutility`, so a stock
     CircuitPython board can't run it.
     """
 
@@ -128,7 +128,7 @@ class DynamicEQ(_component.Component):
         (audiocomponents#114). The float state is flushed to exact zero
         below 1e-20, so the tail really does arrive.
 
-        The detector holds no audio: `audiodynamics` multiplies its input by
+        The detector holds no audio: `audiotone.Dynamics` multiplies its input by
         a gain, so silence in is silence out whatever the release is doing,
         and the release therefore adds nothing here.
         """

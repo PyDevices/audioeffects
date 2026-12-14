@@ -42,7 +42,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import audiocore                                            # noqa: E402
 import audiomixer                                           # noqa: E402
-import audioroute                                           # noqa: E402
+import audioutility                                           # noqa: E402
 import kit_ceiling                                          # noqa: E402
 import kit_faults                                          # noqa: E402
 import kit_probes as probes                                 # noqa: E402
@@ -223,7 +223,7 @@ class SplitSlapback(SlapbackDelay):
         self._high = None
         SlapbackDelay._build(self, **options)
         rate, channels = self._sample_rate, self._channel_count
-        split = audioroute.Splitter(self._source, taps=2)
+        split = audioutility.Splitter(self._source, taps=2)
         low_in, high_in = split.tap(0), split.tap(1)
         self._delay.play(low_in)
         high = audioecho_node(rate, channels)
@@ -260,7 +260,7 @@ class SplitSlapback(SlapbackDelay):
 
 def audioecho_node(rate, channels):
     """A bare node on the class's line, for the faults that add one."""
-    return sd.audioecho.FeedbackDelay(
+    return sd.audiospace.FeedbackDelay(
         sample_rate=rate, channel_count=channels, max_delay_ms=sd.LINE_MS,
         delay_ms=135.0, feedback=0.0, mix=0.0, damping_hz=0.0, cut_hz=0.0,
         delay_slew=0.0)
@@ -777,7 +777,7 @@ OUT_SECONDS = 4.0
 
 def node_pull(rate, channels, data, **options):
     """`data` through a bare node on the class's 251 ms line."""
-    node = sd.audioecho.FeedbackDelay(sample_rate=rate,
+    node = sd.audiospace.FeedbackDelay(sample_rate=rate,
                                       channel_count=channels,
                                       max_delay_ms=251.0, **options)
     node.play(probes.ArraySource(data, rate=rate, channels=channels,
@@ -971,11 +971,11 @@ def railed_samples(cls, dbfs, seconds=4.0, rate=RATE, **options):
 
 
 class NodeSpy:
-    """While active, every `audioecho.FeedbackDelay.set` call records its
+    """While active, every `audiospace.FeedbackDelay.set` call records its
     options on the node as `_handed` (the latest value of each)."""
 
     def __enter__(self):
-        node_class = sd.audioecho.FeedbackDelay
+        node_class = sd.audiospace.FeedbackDelay
         original = node_class.set
         self._restore = (node_class, original)
 
@@ -1002,7 +1002,7 @@ class NodeSpy:
 
 def delay_nodes(effect):
     return [node for node in effect._nodes
-            if isinstance(node, sd.audioecho.FeedbackDelay)]
+            if isinstance(node, sd.audiospace.FeedbackDelay)]
 
 
 def read_fraction(effect):
@@ -1084,7 +1084,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(cls.CAPABILITIES, ())
         self.assertEqual(cls.LATENCY_SAMPLES, 0)
         self.assertEqual(cls.TIER, _component.AUDIODSP)
-        self.assertEqual(cls.REQUIRES, ("audioecho",))
+        self.assertEqual(cls.REQUIRES, ("audiospace",))
         effect = cls(silence_src(512), sample_rate=RATE)
         self.assertEqual(effect.latency_samples, 0)
         self.assertEqual(effect.capabilities, ())

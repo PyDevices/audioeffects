@@ -433,7 +433,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(cls.LATENCY_SAMPLES, 0)
         self.assertIsNone(cls.TAIL_SAMPLES)
         self.assertEqual(cls.TIER, _component.AUDIODSP)
-        self.assertEqual(cls.REQUIRES, ("audioecho", "audiobiquad"))
+        self.assertEqual(cls.REQUIRES, ("audiospace", "audiotone"))
 
     def test_every_patch_is_reachable_and_moves_the_comb(self):
         effect = combfilter.CombFilter.create(tone(220.0, 4096),
@@ -1303,7 +1303,7 @@ CLAIMS = (
       "TheClaims.test_the_default_tail")),
     ("Each patch tunes the comb to a different note.",
      ("TheSurface.test_every_patch_is_reachable_and_moves_the_comb",)),
-    ("It needs `audioecho` and `audiobiquad`, so a stock CircuitPython "
+    ("It needs `audiospace` and `audiotone`, so a stock CircuitPython "
      "board can't run it.",
      ("TheClaims.test_construction_needs_its_two_modules",)),
 )

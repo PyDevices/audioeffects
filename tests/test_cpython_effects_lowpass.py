@@ -144,7 +144,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(lowpass.LowPass.CAPABILITIES, ())
         self.assertEqual(lowpass.LowPass.LATENCY_SAMPLES, 0)
         self.assertEqual(lowpass.LowPass.TIER, _component.AUDIODSP)
-        self.assertEqual(lowpass.LowPass.REQUIRES, ("audiobiquad",))
+        self.assertEqual(lowpass.LowPass.REQUIRES, ("audiotone",))
 
     def test_every_patch_is_reachable_and_moves_the_filter(self):
         effect = lowpass.LowPass.create(source(), SAMPLE_RATE)
@@ -706,7 +706,7 @@ class ThePlayersText(unittest.TestCase):
             lowpass.LowPass, SAMPLE_RATE, delayed=True, patches=(0,)))
 
     def test_construction_needs_audiobiquad(self):
-        self.assertEqual(lowpass.LowPass.REQUIRES, ("audiobiquad",))
+        self.assertEqual(lowpass.LowPass.REQUIRES, ("audiotone",))
         self.assertEqual(kit_player.missing_module_problems(
             lowpass.LowPass, SAMPLE_RATE), [])
 

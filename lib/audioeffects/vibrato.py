@@ -32,13 +32,13 @@ test file ties its claim sentences to tests.
 # high-pass (−3 dB at 17 kHz and 40 Hz at the published defaults). Level is
 # an output trim.
 #
-# Portability tier: audiodsp (`REQUIRES = ("audioecho",)`). The stock
+# Portability tier: audiodsp (`REQUIRES = ("audiospace",)`). The stock
 # `audiodelays.PitchShift` is a granular window resampler that sums dry+wet
 # at mix 1. On a stock CircuitPython board this module imports cleanly and
 # construction raises `ImportError`.
 #
 # Cost: FeedbackDelay at the default; Mixer only when Level leaves 0 dB.
-# `audioecho.FeedbackDelay` with a shipped `wow_shape` clock-law table,
+# `audiospace.FeedbackDelay` with a shipped `wow_shape` clock-law table,
 # `feedback=0`, `mix=2` (wet alone). No looping `RawSample` carrier — the
 # 256-point table is borrowed by the delay node (already in the +options
 # row). Patch 0 / constructor pull one node: +options 0.434 + glue 0.0
@@ -76,9 +76,9 @@ import math
 from . import _component
 
 try:
-    import audioecho
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = None
+    audiospace = None
 
 import audiocore
 import audiomixer
@@ -278,7 +278,7 @@ class Vibrato(_component.Component):
     default, which is 192 samples at 48 kHz and 176 at 44.1 kHz. Nothing
     looks ahead.
 
-    **On a board.** The class needs audiodsp's `audioecho`, and on a board
+    **On a board.** The class needs audiodsp's `audiospace`, and on a board
     without it construction raises `ImportError`.
     """
 
@@ -288,7 +288,7 @@ class Vibrato(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioecho",)
+    REQUIRES = ("audiospace",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 192
@@ -342,7 +342,7 @@ class Vibrato(_component.Component):
         #: Whether the depth last written was the engaged one, so an Engage
         #: move is told apart from a move of any other knob.
         self._engaged_written = None
-        self._delay = self._own(audioecho.FeedbackDelay(
+        self._delay = self._own(audiospace.FeedbackDelay(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             max_delay_ms=MAX_DELAY_MS,
@@ -527,7 +527,7 @@ class Vibrato(_component.Component):
         # over the same 20 ms (the node's `delay_slew`, delay-seconds per
         # second, set from the size of this move), and a new clock law goes
         # to the node, which ramps the depth to zero over the same 20 ms,
-        # changes the table there and ramps back (audioecho's wow_shape
+        # changes the table there and ramps back (the `wow_shape` of `audiospace.FeedbackDelay`
         # swap). Only a law that moved is handed over, so a Tone, Body,
         # Level or Engage move does not dip the swing. Depth 0 keeps the
         # last law while the depth glides out under it, as Engage off does.

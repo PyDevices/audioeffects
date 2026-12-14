@@ -23,7 +23,7 @@ test file ties its claim sentences to tests.
 # the carrier, truncated below Nyquist. Frequency is the oscillator the 6401
 # never owned.
 #
-# Portability tier: audiodsp (`REQUIRES = ("audiomath",)`). On a stock
+# Portability tier: audiodsp (`REQUIRES = ("audioutility",)`). On a stock
 # CircuitPython board this module imports cleanly and construction raises
 # `ImportError`.
 #
@@ -79,9 +79,9 @@ import math
 from . import _component
 
 try:
-    import audiomath
+    import audioutility
 except ImportError:                     # pragma: no cover - a stock board
-    audiomath = None
+    audioutility = None
 
 import synthio
 
@@ -184,7 +184,7 @@ class RingMod(_component.Component):
     **Timing.** Latency is zero at every setting, and so is the tail:
     silence in is silence out.
 
-    **On a board.** The class needs audiodsp's `audiomath`, and on a board
+    **On a board.** The class needs audiodsp's `audioutility`, and on a board
     without it construction raises `ImportError`.
     """
 
@@ -194,7 +194,7 @@ class RingMod(_component.Component):
     VERSION = "0.1.0"
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiomath",)
+    REQUIRES = ("audioutility",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -265,7 +265,7 @@ class RingMod(_component.Component):
         self._note_r = None
         self._carrier_frames = 0
         self._mul = self._own(
-            audiomath.Multiply(
+            audioutility.Multiply(
                 mix=1.0,
                 sample_rate=self._sample_rate,
                 channel_count=self._channel_count),

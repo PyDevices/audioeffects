@@ -354,18 +354,18 @@ class TheClaims(unittest.TestCase):
         effect.deinit()
 
     def test_construction_needs_audioladder(self):
-        saved = sys.modules.get("audioladder", False)
-        sys.modules["audioladder"] = None
+        saved = sys.modules.get("audiotone", False)
+        sys.modules["audiotone"] = None
         try:
             with self.assertRaises(ImportError):
                 LadderFilter.create(probes.ArraySource(
                     probes.sine(1000.0, 0.05, -6.0), rate=RATE), RATE)
         finally:
             if saved is False:
-                del sys.modules["audioladder"]
+                del sys.modules["audiotone"]
             else:
-                sys.modules["audioladder"] = saved
-        self.assertEqual(LadderFilter.REQUIRES, ("audioladder",))
+                sys.modules["audiotone"] = saved
+        self.assertEqual(LadderFilter.REQUIRES, ("audiotone",))
 
 
 class TheCeiling(unittest.TestCase):
@@ -382,7 +382,7 @@ CLAIMS = (
      "off the rails.",
      ("TheCeiling.test_clean_at_the_stated_input_level",)),
     ("`LadderFilter` - the Moog transistor ladder, rebuilt on "
-     "`audioladder`.",
+     "`audiotone.Ladder`.",
      ("TheClaims.test_construction_needs_audioladder",)),
     ("The player's text is the class docstring; the `CLAIMS` table in the "
      "class's test file ties its claim sentences to tests.",
@@ -446,7 +446,7 @@ CLAIMS = (
     ("The resonance peak and the drive both add gain, so no input level is "
      "clean on every setting.",
      ("TheCeiling.test_clean_at_the_stated_input_level",)),
-    ("The class needs audiodsp's `audioladder`, and on a board without it "
+    ("The class needs audiodsp's `audiotone`, and on a board without it "
      "construction raises `ImportError`.",
      ("TheClaims.test_construction_needs_audioladder",)),
 )

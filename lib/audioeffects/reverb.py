@@ -67,7 +67,7 @@ When your source ends, the tail rings out as it would on silence.
 
 Asking for `character="spring"` says it is parked: the tank has no
 dispersive chain yet. A value outside a macro's span clamps to the nearer
-stop, and NaN takes the option's default. On a board without `audioverb`,
+stop, and NaN takes the option's default. On a board without `audiospace`,
 construction raises `ImportError`.
 """
 
@@ -78,9 +78,9 @@ import math
 from . import _component
 
 try:
-    import audioverb
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioverb = None
+    audiospace = None
 
 
 #: Dattorro's reference rate: his Fig. 1 lengths are frames at 29 761 Hz.
@@ -296,7 +296,7 @@ class Reverb(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioverb",)
+    REQUIRES = ("audiospace",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -377,7 +377,7 @@ class Reverb(_component.Component):
                patch=None):
         if character == "spring":
             raise ValueError(
-                "the spring character is parked: audioverb.Tank has no "
+                "the spring character is parked: audiospace.Tank has no "
                 "dispersive chain yet, so Reverb ships plate, room, chamber "
                 "and hall")
         if character not in CHARACTERS:
@@ -527,7 +527,7 @@ class Reverb(_component.Component):
         """Build the one Tank, at construction. Its sample rate, channel
         count and predelay allocation never change after, so every later
         Character or Size move is a re-cut of this node (`_recut`)."""
-        tank = audioverb.Tank(
+        tank = audiospace.Tank(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             max_predelay_ms=MAX_PREDELAY_MS,

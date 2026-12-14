@@ -6,8 +6,8 @@
 kit check measures, beside the controls that break nothing.
 
 `tests/test_kit.py` holds every plant red on its cell and its control
-green on the same cell. Each is an `audioshaper.Waveshaper` (a table and a
-level) around the borrowed source, with an `audioecho.FeedbackDelay` after
+green on the same cell. Each is an `audiotone.Waveshaper` (a table and a
+level) around the borrowed source, with an `audiospace.FeedbackDelay` after
 it for the tail plants, so they render fast on every interpreter.
 """
 
@@ -72,7 +72,7 @@ class KitPlain(_component.Component):
     silent and none goes past unity."""
     NAME = "KitPlain"
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioroute", "audioshaper")
+    REQUIRES = ("audioutility", "audiotone")
     LATENCY_SAMPLES = 0
     TAIL_SAMPLES = 0
     MACRO_LABELS = ("Mix", "Gain")
@@ -82,8 +82,8 @@ class KitPlain(_component.Component):
     CURVE = staticmethod(_same)
 
     def _build(self, mix=1.0, gain=1.0, patch=None):
-        import audioshaper
-        self._shaper = self._own(audioshaper.Waveshaper(
+        import audiotone
+        self._shaper = self._own(audiotone.Waveshaper(
             curve=_curve(type(self).CURVE), oversample=1,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count))
@@ -198,8 +198,8 @@ class CondKit(KitPlain):
 
     def _build(self, mix=1.0, level=0.25 + 0.75 * 64 / 127, tone=64 / 127,
                patch=None):
-        import audioshaper
-        self._shaper = self._own(audioshaper.Waveshaper(
+        import audiotone
+        self._shaper = self._own(audiotone.Waveshaper(
             curve=self._table(_same), oversample=1,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count))
@@ -364,11 +364,11 @@ class EchoTail(KitPlain):
     so (2048 frames covers 20 ms at 48 and 22.05 kHz)."""
     NAME = "EchoTail"
     TAIL_SAMPLES = 2048
-    REQUIRES = ("audioroute", "audioshaper", "audioecho")
+    REQUIRES = ("audioutility", "audiotone", "audiospace")
 
     def _build(self, mix=1.0, gain=1.0, patch=None):
-        import audioecho
-        self._delay = self._own(audioecho.FeedbackDelay(
+        import audiospace
+        self._delay = self._own(audiospace.FeedbackDelay(
             max_delay_ms=50, delay_ms=20, feedback=0.0, mix=1.0,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count))

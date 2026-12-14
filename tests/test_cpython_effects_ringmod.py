@@ -583,13 +583,13 @@ class TheClaims(unittest.TestCase):
         return over
 
     def test_construction_needs_audiomath(self):
-        saved = sys.modules["audiomath"]
-        sys.modules["audiomath"] = None
+        saved = sys.modules["audioutility"]
+        sys.modules["audioutility"] = None
         try:
             with self.assertRaises(ImportError):
                 rebuilt.RingMod(sine_src(500, 256), sample_rate=RATE)
         finally:
-            sys.modules["audiomath"] = saved
+            sys.modules["audioutility"] = saved
 
 
 CLAIMS = (

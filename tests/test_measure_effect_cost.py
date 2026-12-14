@@ -32,11 +32,11 @@ class TheNewRows(unittest.TestCase):
         # Both boards and both desktop legs rendered this at audiodsp
         # v0.6.2; at v0.6.1 it
         # was d9fb49a51cd7379a, which is why the row exists.
-        self.assertEqual(digest("audioecho.FeedbackDelay@fb0.9"),
+        self.assertEqual(digest("audiospace.FeedbackDelay@fb0.9"),
                          "3b76320cb19450a8")
         # The 0.45 row renders other bytes; a 0.9 row that fell back to it
         # would be red here.
-        self.assertEqual(digest("audioecho.FeedbackDelay"),
+        self.assertEqual(digest("audiospace.FeedbackDelay"),
                          "a6abc903a9e8e073")
 
     def test_the_damping_row_turns_the_loop_low_pass_on(self):
@@ -49,9 +49,9 @@ class TheNewRows(unittest.TestCase):
         # audiodsp#284, a splice that nothing near fits searching on out to
         # a whole window, moved both again; they were 7dfa014ed463ea16 and
         # 101319c53132701d before it.
-        options = digest("audioecho.FeedbackDelay@options")
+        options = digest("audiospace.FeedbackDelay@options")
         self.assertEqual(options, "845477cccfdef016")
-        self.assertEqual(digest("audioecho.FeedbackDelay@options+damping"),
+        self.assertEqual(digest("audiospace.FeedbackDelay@options+damping"),
                          "181eec0ad19eae28")
 
 
@@ -63,8 +63,8 @@ class TheBesideRow(unittest.TestCase):
                 ("rebuilt:Fuzz@ch-cascade@os2@4", "Fuzz"),
                 ("DigitalDelay", "DigitalDelay"),
                 ("source", None),
-                ("node:audioecho.FeedbackDelay", None),
-                ("audioecho.FeedbackDelay@options", None)):
+                ("node:audiospace.FeedbackDelay", None),
+                ("audiospace.FeedbackDelay@options", None)):
             self.assertEqual(m._class_name(target), name, target)
 
     def test_every_named_row_is_a_node_row(self):
@@ -72,11 +72,11 @@ class TheBesideRow(unittest.TestCase):
             self.assertIn(key, m.NODES, name)
             self.assertIs(m.resolve("node:" + key), m.NODES[key])
         self.assertEqual(m.BESIDE["DigitalDelay"],
-                         "audioecho.FeedbackDelay@options")
+                         "audiospace.FeedbackDelay@options")
         self.assertEqual(m.BESIDE["SlapbackDelay"],
-                         "audioecho.FeedbackDelay@options")
+                         "audiospace.FeedbackDelay@options")
         with self.assertRaises(ValueError):
-            m.resolve("node:audioecho.FeedbackDelay@nosuchrow")
+            m.resolve("node:audiospace.FeedbackDelay@nosuchrow")
 
 
 if __name__ == "__main__":

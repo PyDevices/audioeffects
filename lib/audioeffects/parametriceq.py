@@ -15,8 +15,8 @@ class's test file ties its claim sentences to tests.
 # its dossier. The old `eq.py:ParametricEQ` is not
 # consulted except for the six defects the dossier's section 7 names.
 #
-# **Portability tier: audiodsp** (`REQUIRES = ("audiobiquad",)`). Every section
-# is an `audiobiquad.Biquad` - float state, and a tail that reaches exact
+# **Portability tier: audiodsp** (`REQUIRES = ("audiotone",)`). Every section
+# is an `audiotone.Biquad` - float state, and a tail that reaches exact
 # zero. The ported `synthio.Biquad` cannot: a 20 Hz low shelf at +10 dB parks
 # on 32 LSB of DC and holds it for ever (audiodsp#23, dossier appendix B), and
 # this class's own useful settings sit right in that band.
@@ -79,9 +79,9 @@ VENDOR = "PyDevices"
 import math
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:                     # pragma: no cover - a stock board
-    audiobiquad = None                  # `_require_modules` raises for us
+    audiotone = None                  # `_require_modules` raises for us
 
 from . import _component
 
@@ -117,7 +117,7 @@ ANCHOR_Q = 2.0
 #: `Q = sqrt(2^N)/(2^N - 1)`, which is 1.4142 at N = 1.
 CONSTANT_Q = 1.4142135623730951
 
-#: `audiobiquad`'s own clamp (`AUDIODSP_FILTER_F32_MIN_Q`/`MAX_Q`), mirrored
+#: The clamp in `audiotone.Biquad` (`AUDIODSP_FILTER_F32_MIN_Q`/`MAX_Q`), mirrored
 #: because the module does not export it.
 MIN_Q = 0.05
 MAX_Q = 60.0
@@ -131,7 +131,7 @@ SHELF_Q = 0.707
 CUT_RATIO = 5.0
 
 #: The make-up amplifier. No node on the palette gives gain above unity -
-#: `MixerVoice.level` clamps to 0..1 silently and `audiomath.Multiply` can
+#: `MixerVoice.level` clamps to 0..1 silently and `audioutility.Multiply` can
 #: only attenuate - so the output trim is a high shelf at a subsonic corner.
 #: Measured on this node: +12.00 dB from 100 Hz to 10 kHz at 48, 44.1 and
 #: 22.05 kHz, and +11.89 dB at 20 Hz.
@@ -217,7 +217,7 @@ class ParametricEQ(_component.Component):
     stay off the rails. A boost or Output at its top can still push the
     output onto the rails.
 
-    **On a board.** The class needs audiodsp's `audiobiquad`, and on a board
+    **On a board.** The class needs audiodsp's `audiotone`, and on a board
     without it construction raises `ImportError`.
     """
 
@@ -227,7 +227,7 @@ class ParametricEQ(_component.Component):
     VERSION = '0.0.2'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiobiquad",)
+    REQUIRES = ("audiotone",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -327,18 +327,18 @@ class ParametricEQ(_component.Component):
         channels = self._channel_count
 
         def section(mode):
-            node = audiobiquad.Biquad(mode=mode, frequency=1000.0, Q=SHELF_Q,
+            node = audiotone.Biquad(mode=mode, frequency=1000.0, Q=SHELF_Q,
                                       gain_db=0.0, mix=0.0,
                                       sample_rate=rate,
                                       channel_count=channels)
             return self._own(node, reset=True, deinit=True)
 
-        self._low_atten = section(audiobiquad.LOW_SHELF)
-        self._high_atten = section(audiobiquad.HIGH_SHELF)
-        self._bells = [section(audiobiquad.PEAKING_EQ) for _ in range(3)]
-        self._low_boost = section(audiobiquad.LOW_SHELF)
-        self._high_boost = section(audiobiquad.PEAKING_EQ)
-        self._output_trim = section(audiobiquad.HIGH_SHELF)
+        self._low_atten = section(audiotone.LOW_SHELF)
+        self._high_atten = section(audiotone.HIGH_SHELF)
+        self._bells = [section(audiotone.PEAKING_EQ) for _ in range(3)]
+        self._low_boost = section(audiotone.LOW_SHELF)
+        self._high_boost = section(audiotone.PEAKING_EQ)
+        self._output_trim = section(audiotone.HIGH_SHELF)
 
         upstream = self._source
         for node in self._nodes:

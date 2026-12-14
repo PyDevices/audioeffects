@@ -629,7 +629,7 @@ def t1(cls, rate, channels):
                          % (build, src.rewinds))
         rack.deinit()
     try:
-        from audioroute import Port
+        from audioutility import Port
     except ImportError:                              # pragma: no cover
         return wrong
     data = material(2, channels, 8192)

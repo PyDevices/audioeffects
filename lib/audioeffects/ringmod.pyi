@@ -75,7 +75,7 @@ class RingMod(_component.Component):
     **Timing.** Latency is zero at every setting, and so is the tail:
     silence in is silence out.
 
-    **On a board.** The class needs audiodsp's `audiomath`, and on a board
+    **On a board.** The class needs audiodsp's `audioutility`, and on a board
     without it construction raises `ImportError`.
     """
 

@@ -60,8 +60,8 @@ test file ties its claim sentences to tests.
 # `tail_samples` is 0: a VCA multiplies, so silence in is exactly zero out in
 # the same frame.
 #
-# Portability tier: audiodsp. It is one `audiodynamics.Dynamics` node, and
-# `audiodynamics` is audiodsp's own module rather than a CircuitPython port
+# Portability tier: audiodsp. It is one `audiotone.Dynamics` node, and
+# `audiotone.Dynamics` is an audiodsp node rather than a CircuitPython port
 # (`audiodsp/docs/upstream-diff.md:661`), so a stock CircuitPython board raises
 # `ImportError` at construction. Cost is one node: four one-pole
 # followers, a peak-hold, an RMS one-pole and one multiply per frame - and it
@@ -104,9 +104,9 @@ VENDOR = "PyDevices"
 from . import _component
 
 try:
-    import audiodynamics
+    import audiotone
 except ImportError:      # a stock CircuitPython board, or an old audiodsp
-    audiodynamics = None
+    audiotone = None
 
 
 class TransientShaper(_component.Component):
@@ -142,7 +142,7 @@ class TransientShaper(_component.Component):
     **Timing.** Latency is zero at every setting, and so is the tail:
     silence in is silence out in the same frame.
 
-    **On a board.** The class needs audiodsp's `audiodynamics`, and on a
+    **On a board.** The class needs audiodsp's `audiotone`, and on a
     board without it construction raises `ImportError`.
     """
 
@@ -152,7 +152,7 @@ class TransientShaper(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiodynamics",)
+    REQUIRES = ("audiotone",)
 
     #: No tempo input on the panel and no `self._transport()` read here.
     CAPABILITIES = ()
@@ -210,8 +210,8 @@ class TransientShaper(_component.Component):
 
     def _build(self, attack_db=0.0, sustain_db=0.0, output_db=0.0,
                attack_speed=1.0, sustain_hold_ms=150.0, patch=None):
-        node = self._own(audiodynamics.Dynamics(
-            audiodynamics.DYN_TRANSIENT,
+        node = self._own(audiotone.Dynamics(
+            audiotone.DYN_TRANSIENT,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             # Both differences applied at once, rather than one of them

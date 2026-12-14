@@ -115,14 +115,14 @@ from array import array
 from . import _component
 
 try:
-    import audiodynamics
+    import audiotone
 except ImportError:      # a stock CircuitPython board, or an old audiodsp
-    audiodynamics = None
+    audiotone = None
 
 try:
-    import audioroute
+    import audioutility
 except ImportError:      # ditto
-    audioroute = None
+    audioutility = None
 
 import audiocore
 import audiomixer
@@ -219,8 +219,8 @@ class Compressor(_component.Component):
     **Levels.** Keep the input under -6 dBFS and the defaults and patches
     stay off the rails.
 
-    **On a board.** The class needs audiodsp's `audiodynamics` and
-    `audioroute`, and on a board without them construction raises
+    **On a board.** The class needs audiodsp's `audiotone` and
+    `audioutility`, and on a board without them construction raises
     `ImportError`.
     """
 
@@ -233,7 +233,7 @@ class Compressor(_component.Component):
     VERSION = '0.0.2'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiodynamics", "audioroute")
+    REQUIRES = ("audiotone", "audioutility")
 
     CAPABILITIES = ()
     #: No latency-adding option is built, so this is 0 at every setting.
@@ -355,20 +355,20 @@ class Compressor(_component.Component):
         # dry leg then ran 28 frames ahead of the source (audiocomponents
         # #208, #157). `reset=False` for the reason the Splitter has it: the
         # frames it holds are the ones that come next.
-        head = self._own(audioroute.MidSide(
+        head = self._own(audioutility.MidSide(
             width=1.0, sample_rate=self._sample_rate,
             channel_count=self._channel_count), reset=False)
         head.play(self._source)
         self._head = head
-        split = self._own(audioroute.Splitter(head, taps=2), reset=False)
+        split = self._own(audioutility.Splitter(head, taps=2), reset=False)
         self._split = split
         self._wet_tap = self._own(split.tap(0), reset=False)
         self._dry_tap = self._own(split.tap(1), reset=False)
-        self._fast = self._own(audiodynamics.Dynamics(
-            audiodynamics.DYN_COMPRESS, sample_rate=self._sample_rate,
+        self._fast = self._own(audiotone.Dynamics(
+            audiotone.DYN_COMPRESS, sample_rate=self._sample_rate,
             channel_count=self._channel_count))
-        self._slow = self._own(audiodynamics.Dynamics(
-            audiodynamics.DYN_COMPRESS, sample_rate=self._sample_rate,
+        self._slow = self._own(audiotone.Dynamics(
+            audiotone.DYN_COMPRESS, sample_rate=self._sample_rate,
             channel_count=self._channel_count))
         self._fast.play(self._wet_tap)
         self._slow.play(self._fast)

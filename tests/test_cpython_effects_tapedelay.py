@@ -156,8 +156,8 @@ class PostLossTape(TapeDelay):
     def _build(self, *arguments, **keywords):
         self._post = None
         TapeDelay._build(self, *arguments, **keywords)
-        import audioecho
-        self._post = self._own(audioecho.FeedbackDelay(
+        import audiospace
+        self._post = self._own(audiospace.FeedbackDelay(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count, max_delay_ms=1.0,
             delay_ms=1000.0 / self._sample_rate, feedback=0.0, mix=2.0,
@@ -658,7 +658,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(TapeDelay.CAPABILITIES, ("tempo_sync",))
         self.assertEqual(TapeDelay.LATENCY_SAMPLES, 0)
         self.assertEqual(TapeDelay.TIER, _component.AUDIODSP)
-        self.assertEqual(TapeDelay.REQUIRES, ("audioecho",))
+        self.assertEqual(TapeDelay.REQUIRES, ("audiospace",))
         self.assertEqual(tape.CHARACTERS, ("varispeed", "sliding-head"))
         for character in tape.CHARACTERS:
             effect = TapeDelay(src_of(np.zeros(512)), character=character)
@@ -2020,13 +2020,13 @@ class T5NoMemory(unittest.TestCase):
         self.assertLess(full, half)
 
     def test_the_measurement_passes_a_build_with_memory(self):
-        import audioshaper
+        import audiotone
         xs = np.linspace(-1, 1, 1025)
         curve = array("h", np.round(xs * 32767).astype(np.int16).tobytes())
 
         def shaped(h):
             def source_of(x):
-                ws = audioshaper.Waveshaper(sample_rate=RATE, channel_count=1,
+                ws = audiotone.Waveshaper(sample_rate=RATE, channel_count=1,
                                             curve=curve, hysteresis=h,
                                             hysteresis_width=0.02)
                 ws.play(src_of(x, 1))
@@ -2110,16 +2110,16 @@ class Tier1Fast(unittest.TestCase):
         self.assertGreater(float(np.max(np.abs(out[4800:5200]))), 1000.0)
 
     def test_construction_needs_audioecho(self):
-        saved = sys.modules.get("audioecho", False)
-        sys.modules["audioecho"] = None
+        saved = sys.modules.get("audiospace", False)
+        sys.modules["audiospace"] = None
         try:
             with self.assertRaises(ImportError):
                 TapeDelay(src_of(np.zeros(512)))
         finally:
             if saved is False:
-                del sys.modules["audioecho"]
+                del sys.modules["audiospace"]
             else:
-                sys.modules["audioecho"] = saved
+                sys.modules["audiospace"] = saved
         TapeDelay(src_of(np.zeros(512))).deinit()
 
     def _tail_across_a_stop(self, stop, loud=False):
@@ -2589,12 +2589,12 @@ class InputCeiling(unittest.TestCase):
 # over handed values at the position walked, and nothing else.
 
 class NodeSpy:
-    """While active, every `audioecho.FeedbackDelay.set` call records its
+    """While active, every `audiospace.FeedbackDelay.set` call records its
     options on the node: `_handed` (the latest value of each option) and
     `_writes` (each call's options, in order)."""
 
     def __enter__(self):
-        node_class = tape.audioecho.FeedbackDelay
+        node_class = tape.audiospace.FeedbackDelay
         original = node_class.set
         self._restore = (node_class, original)
 
@@ -3058,7 +3058,7 @@ CLAIMS = (
     ("Pass a lower `max_time_ms` for a shorter line: Time then stops at "
      "that ceiling, and `get_macro(0)` shows where it stopped.",
      ("LeanPatch.test_the_lean_build_renders_what_the_boards_measured",)),
-    ("The class needs audiodsp's `audioecho`, and on a board without it "
+    ("The class needs audiodsp's `audiospace`, and on a board without it "
      "construction raises `ImportError`.",
      ("Tier1Fast.test_construction_needs_audioecho",)),
     ("`character` must be `\"varispeed\"` or `\"sliding-head\"`.",

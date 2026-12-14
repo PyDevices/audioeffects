@@ -16,9 +16,9 @@ import math
 from . import _component
 
 try:
-    import audioconvolve
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioconvolve = None
+    audiospace = None
 
 
 #: One partition, in frames; the node's `FRAMES`.
@@ -286,7 +286,7 @@ class ConvolutionReverb(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioconvolve",)
+    REQUIRES = ("audiospace",)
 
     CAPABILITIES = ()
     #: One partition, the loaded state. An instance reports what its node
@@ -359,7 +359,7 @@ class ConvolutionReverb(_component.Component):
             taps = int(round(seconds * rate))
             self._check_allocation(taps, seconds)
             self._seconds = seconds
-            self._node = audioconvolve.Convolver(
+            self._node = audiospace.Convolver(
                 max_taps=self._partitions(taps) * PARTITION,
                 ir_channels=self._channel_count,
                 sample_rate=rate,
@@ -456,7 +456,7 @@ class ConvolutionReverb(_component.Component):
         self._check_allocation(frames)
         self._seconds = frames / float(rate)
         room_channels = min(impulse_channels, self._channel_count)
-        node = audioconvolve.Convolver(
+        node = audiospace.Convolver(
             max_taps=self._partitions(frames) * PARTITION,
             ir_channels=room_channels,
             sample_rate=rate,
@@ -588,7 +588,7 @@ class ConvolutionReverb(_component.Component):
 
     @property
     def node(self):
-        """The one `audioconvolve.Convolver` this class built."""
+        """The one `audiospace.Convolver` this class built."""
         self._check_live()
         return self._node
 

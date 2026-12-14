@@ -17,11 +17,9 @@ settings = configure(
     api_packages=["audioeffects"],
     # audiodsp's native modules are not installable on Read the Docs.
     mock_imports=[
-        "audiobiquad", "audiocore", "audioconvolve", "audiodelays",
-        "audiodsp_util", "audiodynamics", "audioecho", "audiofilters",
-        "audioladder", "audiomath", "audiomixer", "audiomodal", "audiopump",
-        "audioroute", "audiosampler", "audioshaper", "audioverb",
-        "synthio",
+        "audiocore", "audiodelays", "audiodsp_util", "audiofilters",
+        "audiomixer", "audiopump", "audiospace", "audiotone",
+        "audioutility", "audiovoices", "synthio",
     ],
     version_file="../VERSION",
 )

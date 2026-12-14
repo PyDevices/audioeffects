@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""`BandPass` - the two-pole resonant band-pass, rebuilt on `audiobiquad`.
+"""`BandPass` - the two-pole resonant band-pass, rebuilt on `audiotone.Biquad`.
 
 The player's text is the class docstring; the `CLAIMS` table in the
 class's test file ties its claim sentences to tests.
@@ -19,12 +19,12 @@ class's test file ties its claim sentences to tests.
 # what gets through, never how loud it is. That is the property that makes the
 # width knob musical rather than a gain staircase.
 #
-# **Portability tier: audiodsp** (`REQUIRES = ("audiobiquad",)`), and the reason
+# **Portability tier: audiodsp** (`REQUIRES = ("audiotone",)`), and the reason
 # is a defect, not a preference. On the ported `synthio.Biquad` the recursion
 # keeps its output memory in Q12 sample units with no dither and no leak, so it
 # lands on states that reproduce themselves: `BandPass(80 Hz, q=4)` there holds
 # -1 LSB of DC for ever after the music stops (audiodsp#23; the dossier's A3).
-# `audiobiquad.Biquad` is the float-state answer Phase 1 landed for exactly
+# `audiotone.Biquad` is the float-state answer Phase 1 landed for exactly
 # that, and on it every setting this class offers settles to bit-exact zero
 # (the dossier's A14). A stock CircuitPython board does not have the module and
 # this class says so on construction rather than sounding different there.
@@ -75,7 +75,7 @@ class's test file ties its claim sentences to tests.
 # error that changed sign with the signal level. The history of why follows.
 #
 # The cause is not this class and not the prototype. RBJ's closed form at that
-# cell is `+0.00000 dB`, and `audiobiquad`'s own five coefficients, read off the
+# cell is `+0.00000 dB`, and the five coefficients from `audiotone.Biquad`, read off the
 # node and run through a `float64` recursion, give `-0.003 dB`. Run through the
 # kernel's `float32` one they give `-0.480`, which is the class to a ten
 # thousandth of a decibel. `audiodsp_filter_f32.c:220-238` is a direct-form I
@@ -129,7 +129,7 @@ class's test file ties its claim sentences to tests.
 
 VENDOR = "PyDevices"
 
-import audiobiquad
+import audiotone
 
 from . import _component
 
@@ -152,7 +152,7 @@ class BandPass(_component.Component):
     exact silence out. A hard jump in Frequency or Width rings out as a
     click; move the knob in steps and it sweeps.
 
-    **On a board.** The class needs audiodsp's `audiobiquad`, and on a board
+    **On a board.** The class needs audiodsp's `audiotone`, and on a board
     without it construction raises `ImportError`.
     """
 
@@ -162,7 +162,7 @@ class BandPass(_component.Component):
     VERSION = '0.0.2'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiobiquad",)
+    REQUIRES = ("audiotone",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -194,9 +194,9 @@ class BandPass(_component.Component):
     #: numerator - RBJ's constant 0 dB peak-gain `(alpha, 0, -alpha)` - and a
     #: planted fault that puts a different numerator behind the same surface
     #: has to reach the class's own build to test it. The gate audit's T1
-    #: ruling is that the old fault built a bare `audiobiquad.Biquad`
+    #: ruling is that the old fault built a bare `audiotone.Biquad`
     #: outside the class, so its red never passed through `BandPass` at all.
-    _SECTION = {"mode": audiobiquad.BAND_PASS}
+    _SECTION = {"mode": audiotone.BAND_PASS}
 
     #: `sqrt(sqrt(2) - 1)`. Two cascaded band-passes reach -3 dB where one
     #: reaches -1.505 dB, so the working Q must come down by this factor for
@@ -219,7 +219,7 @@ class BandPass(_component.Component):
         self._sections = []
         upstream = self._source
         for _ in range(2):
-            node = audiobiquad.Biquad(
+            node = audiotone.Biquad(
                 frequency=self._centre(frequency), Q=float(q), mix=0.0,
                 sample_rate=self._sample_rate,
                 channel_count=self._channel_count, **self._SECTION)

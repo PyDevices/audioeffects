@@ -54,7 +54,7 @@ class CombFilter(_component.Component):
     **Patches.** Each patch tunes the comb to a different note. The Effect
     controls page lists what the knobs span and the patches.
 
-    It needs `audioecho` and `audiobiquad`, so a stock CircuitPython board
+    It needs `audiospace` and `audiotone`, so a stock CircuitPython board
     can't run it.
     """
 

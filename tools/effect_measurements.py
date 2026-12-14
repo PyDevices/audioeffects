@@ -435,9 +435,9 @@ except Exception:                       # pragma: no cover - kit used bare
 
 
 def _wire_of(effect):
-    """The `audioroute.Port` a component ends in, or `None`.
+    """The `audioutility.Port` a component ends in, or `None`.
 
-    `None` on an interpreter without `audioroute` as well, where `_port`
+    `None` on an interpreter without `audioutility` as well, where `_port`
     holds the tail node itself and there is no wire to see through - the
     walks below then behave exactly as they did before the port existed,
     which is the point.
@@ -545,7 +545,7 @@ def _reads_channel_count(node):
     keep no such attribute and instead put `audiosample_check_for_deinit()`
     on every guarded getter, so a released node is one whose `channel_count`
     raises. Asked before and after `deinit()`, the pair separates "released"
-    from "never had that property" - `audioroute.Splitter` has no
+    from "never had that property" - `audioutility.Splitter` has no
     `channel_count` while perfectly alive.
     """
     try:
@@ -3102,7 +3102,7 @@ def _upstream(node):
 
     **Every node-like attribute, not a list of names.** A node type names its
     source whatever it likes - `audiospeed.SpeedChanger` calls it `source`
-    where `audiobiquad` calls it `_source` - and a walk that misses one edge
+    where `audiotone.Biquad` calls it `_source` - and a walk that misses one edge
     reports the whole branch behind it as unread. That cost the Phase 4
     integration branch twenty red tests the day this landed. Reaching too
     far is the safe direction here: an edge that is not really pulled only
@@ -3163,7 +3163,7 @@ def reachable_nodes(node, *, limit=4096):
 
 
 def splitters(effect):
-    """`(name, splitter)` for every `audioroute.Splitter` the class holds.
+    """`(name, splitter)` for every `audioutility.Splitter` the class holds.
 
     Off `enumerate_nodes`' register, which is the authority on what a class
     built (audiocomponents#53), plus a scan of the private attributes for
@@ -3360,7 +3360,7 @@ def mute_dry(effect, *, voices=None):
     alias floor its pack published was 5.6 to 6.6 dB optimistic
     (audiocomponents#68, moved here from the tests-side wrapper by #81).
 
-    **A dry leg that is not a mixer voice at all.** `audioshaper.Waveshaper`
+    **A dry leg that is not a mixer voice at all.** `audiotone.Waveshaper`
     blends inside the node - `out = (1-mix)*source + mix*post_gain*shaped`
     (`audiodsp/src/shared/audiodsp_shaper.c:253`) - and the node is
     write-only, so there is no voice to mute and nothing to read back.

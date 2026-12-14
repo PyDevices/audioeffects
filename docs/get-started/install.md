@@ -40,10 +40,10 @@ build their graphs from them. `mip` copies only the Python.
 
 ## On a CircuitPython-compatible board
 
-Most effects need audiodsp's extra nodes (`audiodynamics`, `audiobiquad`,
-`audioecho`, `audioverb` and others), which a stock CircuitPython build does not
+Most effects need audiodsp's extra nodes (`audiotone`, `audiospace`,
+`audioutility` and others), which a stock CircuitPython build does not
 have. Each effect class names the ones it needs in `REQUIRES`, for example
-`Reverb.REQUIRES == ("audioverb",)`.
+`Reverb.REQUIRES == ("audiospace",)`.
 
 ## A specific release
 

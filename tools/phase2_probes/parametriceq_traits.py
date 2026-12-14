@@ -37,7 +37,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, os.path.join(ROOT, "tests", "support"))
 
-import audiobiquad                                       # noqa: E402
+import audiotone                                       # noqa: E402
 import effect_measurements as kit                        # noqa: E402
 import kit_faults as faults                              # noqa: E402
 import kit_probes as probes                              # noqa: E402
@@ -325,7 +325,7 @@ def t1_shared_corner(effect):
 
 def t2_a_shelf_not_a_bell(effect):
     """T2's first disconfirmation: the HF boost built as a shelf."""
-    effect._high_boost.mode = audiobiquad.HIGH_SHELF
+    effect._high_boost.mode = audiotone.HIGH_SHELF
 
 
 def t2_one_shared_selector(effect):

@@ -22,9 +22,9 @@ from .chorus import nominal_damping_hz
 from .digitaldelay import DIVISION_BEATS, laps_to_zero, whole_frames
 
 try:
-    import audioecho
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = None
+    audiospace = None
 
 
 #: The characters and their stage counts (dossier section 6): one MN3005
@@ -220,7 +220,7 @@ class AnalogDelay(_component.Component):
     TIER = _component.AUDIODSP
     #: The exact constructor values a rack's reset puts back with the knobs.
     _KEPT = ('_time_exact',)
-    REQUIRES = ("audioecho",)
+    REQUIRES = ("audiospace",)
 
     CAPABILITIES = ("tempo_sync",)
     _SYNC_MACRO = SYNC_I
@@ -321,7 +321,7 @@ class AnalogDelay(_component.Component):
             mod_rate_hz = RATE_MIN_HZ
         #: Written once; a Modulation move changes the depth, not the table.
         self._table = triangle_table()
-        self._delay = audioecho.FeedbackDelay(
+        self._delay = audiospace.FeedbackDelay(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             max_delay_ms=max_time_ms + LINE_HEADROOM_MS,

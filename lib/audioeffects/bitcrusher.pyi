@@ -71,7 +71,7 @@ class Bitcrusher(_component.Component):
 
 
 
-    It needs `audioshaper`, `audiobiquad`, `audioroute` and `audiodynamics`,
+    It needs `audiotone` and `audioutility`,
     so a stock CircuitPython board can't run it.
     """
 
@@ -119,7 +119,7 @@ class Bitcrusher(_component.Component):
         (a hold cannot invent frames), which at 22.05 kHz makes the top
         four of the knob's seventeen MIDI stops -- and patch 0's own hold --
         an identity; and the asked rate is rounded to the whole hertz so the
-        ratio can be exact. `audioshaper.SampleHold` reduces the pair, so
+        ratio can be exact. `audiotone.SampleHold` reduces the pair, so
         this is `sample_rate * den / num` off the node itself rather than
         the class's arithmetic repeated.
         """

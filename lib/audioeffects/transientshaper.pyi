@@ -39,7 +39,7 @@ class TransientShaper(_component.Component):
     **Timing.** Latency is zero at every setting, and so is the tail:
     silence in is silence out in the same frame.
 
-    **On a board.** The class needs audiodsp's `audiodynamics`, and on a
+    **On a board.** The class needs audiodsp's `audiotone`, and on a
     board without it construction raises `ImportError`.
     """
 

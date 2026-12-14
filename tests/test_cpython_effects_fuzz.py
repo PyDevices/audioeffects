@@ -2491,7 +2491,7 @@ CLAIMS = (
     ("Fuzz - lean shapes at x2 and was measured at 33 %, so play it "
      "when you stack effects.",
      ("TheLeanPatch.test_patch_eight_is_named_and_shaped_at_two",)),
-    ("It needs `audioshaper`, `audiobiquad` and `audioroute`, so a stock "
+    ("It needs `audiotone` and `audioutility`, so a stock "
      "CircuitPython board can't run it.",
      ("TheClaims.test_construction_needs_its_three_modules",)),
 )

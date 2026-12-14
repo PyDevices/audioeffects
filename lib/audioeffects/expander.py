@@ -17,7 +17,7 @@ test file ties its claim sentences to tests.
 # end, `sidechain_poles=2`), the detector is true RMS by default, and an
 # external key stream may drive it instead of the audio.
 #
-# Portability tier: audiodsp. `audiodynamics` is audiodsp's own module and
+# Portability tier: audiodsp. `audiotone.Dynamics` is an audiodsp node and
 # not a CircuitPython port (`audiodsp/docs/upstream-diff.md:661`), so the
 # import below is guarded and construction raises `ImportError` on a stock
 # CircuitPython board.
@@ -127,9 +127,9 @@ import math
 KEY_RING_CYCLES = 2.65
 
 try:
-    import audiodynamics
+    import audiotone
 except ImportError:      # a stock CircuitPython board, or an old audiodsp
-    audiodynamics = None
+    audiotone = None
 
 
 class Expander(_component.Component):
@@ -167,7 +167,7 @@ class Expander(_component.Component):
     with Key Listen on, when the key filters ring on after your signal
     stops: `tail_samples` bounds that ring, under 6000 frames at 48 kHz.
 
-    **On a board.** The class needs audiodsp's `audiodynamics`, and on a
+    **On a board.** The class needs audiodsp's `audiotone`, and on a
     board without it construction raises `ImportError`.
     """
 
@@ -177,7 +177,7 @@ class Expander(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiodynamics",)
+    REQUIRES = ("audiotone",)
 
     #: Nothing in an expander's law refers to tempo, and neither source's
     #: unit has a tempo input (dossier App. I, D10). The transport is never
@@ -245,8 +245,8 @@ class Expander(_component.Component):
         an absent source does (silence), which is the node's documented
         behaviour and not this class's.
         """
-        node = audiodynamics.Dynamics(
-            audiodynamics.DYN_EXPAND,
+        node = audiotone.Dynamics(
+            audiotone.DYN_EXPAND,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             # 12 dB/octave at each end of the key band, which is what the
@@ -256,7 +256,7 @@ class Expander(_component.Component):
         node.play(self._source)
         if key is not None:
             node.key(key)
-        # `audiodynamics.Dynamics` has no `deinit`/`__enter__`/`__exit__` at
+        # `audiotone.Dynamics` has no `deinit`/`__enter__`/`__exit__` at
         # all (`audiodsp/docs/upstream-diff.md:711-714`), so the deinit walk
         # finds nothing to call on it; `reset` is `reset_buffer`, which
         # drops the detector envelopes and keeps the side-chain filter

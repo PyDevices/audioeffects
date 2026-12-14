@@ -20,9 +20,9 @@ from . import _component
 try:
     import audiodelays
     import audiomixer
-    import audioroute
+    import audioutility
 except ImportError:                     # pragma: no cover - a stock board
-    audiodelays = audiomixer = audioroute = None
+    audiodelays = audiomixer = audioutility = None
 
 
 PITCH_I = 0
@@ -167,7 +167,7 @@ class Harmonizer(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioroute",)
+    REQUIRES = ("audioutility",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -242,17 +242,17 @@ class Harmonizer(_component.Component):
         # source hands out. At Mix 0 the output is this node, and the
         # Splitter reads it too, so routing around the graph and back never
         # skips or repeats a source frame.
-        self._head = self._own(audioroute.MidSide(
+        self._head = self._own(audioutility.MidSide(
             self._source, width=1.0, sample_rate=rate,
             channel_count=channels), reset=False)
         # A MidSide with no source hands out one block of zeros per pull.
         # The Splitter reads it while the voices are armed (`_arm`), so
         # arming takes nothing from the source.
-        self._hush = self._own(audioroute.MidSide(
+        self._hush = self._own(audioutility.MidSide(
             width=1.0, sample_rate=rate, channel_count=channels),
             reset=False)
-        self._in = self._own(audioroute.Port(self._hush), reset=False)
-        split = self._own(audioroute.Splitter(self._in, taps=4),
+        self._in = self._own(audioutility.Port(self._hush), reset=False)
+        split = self._own(audioutility.Splitter(self._in, taps=4),
                           reset=False)
         self._taps = [split.tap(i) for i in range(4)]
 
@@ -269,16 +269,16 @@ class Harmonizer(_component.Component):
 
         # Each mixer voice plays a Port, so switching a voice between its
         # shifter and its silenced tap re-points the port and primes nothing.
-        self._ports = [self._own(audioroute.Port(self._taps[0]),
+        self._ports = [self._own(audioutility.Port(self._taps[0]),
                                  reset=False)]
         for k in range(3):
-            self._ports.append(self._own(audioroute.Port(self._shifters[k]),
+            self._ports.append(self._own(audioutility.Port(self._shifters[k]),
                                          reset=False))
         # What a voice that is off plays: its tap, held at level 0 for good.
         self._drains = []
         self._feeds = []
         for k in range(3):
-            feed = self._own(audioroute.Port(self._hush), reset=False)
+            feed = self._own(audioutility.Port(self._hush), reset=False)
             drain = self._own(audiomixer.Mixer(
                 voice_count=1, **self._pcm(1024 * channels)), reset=False)
             drain.voice[0].level = 0.0
@@ -300,7 +300,7 @@ class Harmonizer(_component.Component):
             self._mixer.voice[i].play(self._ports[i], loop=True)
         # The output: a width-1 MidSide, byte for byte, whose reset forwards
         # nothing, so a host's reset of the output never reaches the Mixer.
-        self._tail = self._own(audioroute.MidSide(
+        self._tail = self._own(audioutility.MidSide(
             self._mixer, width=1.0, sample_rate=rate,
             channel_count=channels), reset=False)
         self._output = self._tail

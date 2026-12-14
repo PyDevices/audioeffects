@@ -19,8 +19,8 @@ import tracemalloc
 import unittest
 
 import audiocore
-import audioecho
 import audiofilters
+import audiospace
 import synthio
 
 from audioeffects import _component
@@ -76,7 +76,7 @@ class TwoNodes(_component.Component):
 
     NAME = 'TwoNodes'
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioecho",)
+    REQUIRES = ("audiospace",)
     MACRO_LABELS = ("Feedback",)
     MACRO_MODES = {0: "UNIPOLAR"}
     _MACRO_RANGES = ((0.0, 0.95),)
@@ -88,7 +88,7 @@ class TwoNodes(_component.Component):
     RELEASE_THE_DELAY = True
 
     def _build(self, feedback=0.9, patch=None):
-        self.delay = audioecho.FeedbackDelay(
+        self.delay = audiospace.FeedbackDelay(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             max_delay_ms=50.0, delay_ms=10.0, feedback=feedback, mix=1.0)
@@ -197,7 +197,7 @@ class TheOutputPortIsAWire(unittest.TestCase):
 
     def setUp(self):
         if _component.PORT is None:       # pragma: no cover - stock board
-            self.skipTest("no audioroute.Port on this interpreter")
+            self.skipTest("no audioutility.Port on this interpreter")
 
     def test_the_identity_survives_a_repoint(self):
         effect = RepointsOnAMacro.create(source(), RATE)
@@ -547,7 +547,7 @@ class TheMetadataShape(unittest.TestCase):
         self.refuse("must name the modules", TIER=_component.AUDIODSP)
 
     def test_the_stock_tier_may_not_require_one(self):
-        self.refuse("may not require", REQUIRES=("audioecho",))
+        self.refuse("may not require", REQUIRES=("audiospace",))
 
     def test_requires_may_only_name_a_real_audiodsp_module(self):
         self.refuse("not an audiodsp-own module", TIER=_component.AUDIODSP,

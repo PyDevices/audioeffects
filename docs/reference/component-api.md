@@ -78,7 +78,7 @@ not a node, so don't assume it is a particular node type or the source you
 handed in. [Keep an effect's output wire](../guides/keep-an-output-wire.md)
 shows it in use.
 
-On an interpreter with no `audioroute.Port`, a stock CircuitPython board for
+On an interpreter with no `audioutility.Port`, a stock CircuitPython board for
 one, this doesn't hold: `output` is the last node in the graph and changes when
 the effect rebuilds. If your program must run there too, read `output` again
 after any control change, or check `audioeffects._component.PORT`, which is

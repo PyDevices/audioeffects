@@ -30,8 +30,7 @@ surface in [`docs/reference/component-api.md`](../../docs/reference/component-ap
 reads the format off the source it is handed.
 
 Nearly everything here needs the audiodsp tier of nodes
-(`audiodynamics`, `audiobiquad`, `audioecho`, `audioverb`, `audioconvolve`,
-`audiomath`, `audioshaper`, `audioladder` and friends), which a stock
+(`audiotone`, `audiospace`, `audioutility` and friends), which a stock
 CircuitPython board does not have.
 
 For a complete program to start from, see [audioeffects_simpletest.py](https://github.com/PyDevices/audioeffects/blob/main/examples/audioeffects_simpletest.py).
@@ -233,7 +232,7 @@ not.
   for.
 - **Sample-rate reduction as a stock Distortion mode** - CircuitPython's
   LOFI masks low bits and nothing else. `Bitcrusher` holds both
-  word length and hold rate on `audioshaper`, and it is what the package
+  word length and hold rate on `audiotone.SampleHold`, and it is what the package
   serves.
 - LFO-driven parameters update at the block rate (~187 Hz at 48 kHz),
   plenty for sweep rates but not audio-rate modulation. `RingMod` is the
@@ -242,7 +241,7 @@ not.
 
 ## A note on how low a filter can go
 
-Anywhere in the band on `audiobiquad`, which is what the filters and
+Anywhere in the band on `audiotone.Biquad`, which is what the filters and
 EQs here are built on. On `synthio.Biquad` - and so `audiofilters.Filter` and
 a `Note.filter` chain - the low end is CircuitPython's, on every target, and
 it is worth knowing why.
@@ -259,15 +258,15 @@ audiodsp widened that arithmetic once for every biquad. Since audiodsp#77 the
 split is by ownership: `synthio.Biquad` is a node CircuitPython also has, so
 it runs CircuitPython's arithmetic everywhere (at the current floor that
 80 Hz shelf reads -7.65 dB), and the widened kernel belongs to
-`audiobiquad`, which is audiodsp's own. There, coefficients get as many
+`audiotone.Biquad`, which is audiodsp's own. There, coefficients get as many
 fractional bits as each filter has room for, the recursion accumulates in
 64 bits and keeps its feedback below the sample grid, and the trigonometry
 is a proper series. Measured against the closed-form response, every mode
 lands within **0.03 dB from 50 Hz to 22 kHz**. Ten octave bands all read
 +6.01 dB or better on a +6 dB request, read on `ParametricEQ`. The
 `MultibandCompressor` sums to 0.12 dB from 30 Hz to 20 kHz on
-`audiobiquad`'s float sections. `Saturation` builds its shelves there too,
-and falls back to `synthio.Biquad` only where `audiobiquad` is missing.
+float sections from `audiotone.Biquad`. `Saturation` builds its shelves there too,
+and falls back to `synthio.Biquad` only where `audiotone` is missing.
 [audiodsp's `docs/upstream-diff.md`](https://github.com/PyDevices/audiodsp/blob/main/docs/upstream-diff.md),
 "The biquads were Q15, so they could not go low", has the arithmetic.
 
@@ -333,7 +332,7 @@ are worth knowing about:
   its unity-outside-the-band property: a +6 dB bell at 1 kHz / Q 1 is
   about **+21 dB at DC**, worse the lower the center. Still present
   upstream. It no longer reaches the catalogue's bells: `ParametricEQ`,
-  `GraphicEQ` and `DynamicEQ` are all built on `audiobiquad`, which
+  `GraphicEQ` and `DynamicEQ` are all built on `audiotone.Biquad`, which
   computes the sign correctly in its own float kernel and never went
   through this.
 - Biquad coefficients are Q15 and the recursion accumulates in 32 bits, so
@@ -355,7 +354,7 @@ building and rendering, chaining, the patch surface - under CPython. What
 each class *sounds* like is measured beside it, one module per family:
 `test_cpython_effects_dynamics_eq.py` and `..._modulation.py`, plus one
 module per class that has its own, with
-`test_cpython_convolve_node.py` for the audioconvolve node underneath the
+`test_cpython_convolve_node.py` for the `audiospace.Convolver` node underneath the
 convolvers. [`tests/parity/effects_library_smoke.py`](../../tests/parity/effects_library_smoke.py) is the coarse half of
 all that in portable Python, so MicroPython and patched CircuitPython can
 walk the same catalogue - every class through `create()`, and every patch it

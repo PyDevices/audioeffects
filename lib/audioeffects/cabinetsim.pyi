@@ -89,7 +89,7 @@ class CabinetSim(_component.Component):
     the lowest Low Cut.
 
     **Your own impulse.** Pass `impulse=` some int16 frames and it convolves
-    that instead, which needs `audioconvolve`. The tail then grows by the
+    that instead, which needs `audiospace`. The tail then grows by the
     impulse's length.
 
     **Macros.** Each macro takes the 128 MIDI positions, and a fractional
@@ -100,7 +100,7 @@ class CabinetSim(_component.Component):
     block. The Effect controls page lists what the knobs span and the
     patches.
 
-    It needs `audiobiquad`, so a stock CircuitPython board can't run it.
+    It needs `audiotone`, so a stock CircuitPython board can't run it.
     """
 
     NAME: str

@@ -1690,7 +1690,7 @@ class TheResetResidue(unittest.TestCase):
 class ThePlayersText(unittest.TestCase):
     def test_construction_needs_its_three_modules(self):
         self.assertEqual(Distortion.REQUIRES,
-                         ("audioshaper", "audiobiquad", "audioroute"))
+                         ("audiotone", "audioutility"))
         self.assertEqual(
             kit_player.missing_module_problems(Distortion, RATE), [])
 

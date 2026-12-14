@@ -1097,12 +1097,12 @@ def fullscale_tail(cls, rate=RATE, channels=1, **options):
 
 
 class NodeSpy:
-    """While active, every `audioecho.FeedbackDelay.set` call records its
+    """While active, every `audiospace.FeedbackDelay.set` call records its
     options on the node: `_handed` (the latest value of each option) and
     `_writes` (each call's options, in order)."""
 
     def __enter__(self):
-        node_class = ad.audioecho.FeedbackDelay
+        node_class = ad.audiospace.FeedbackDelay
         original = node_class.set
         self._restore = (node_class, original)
 
@@ -1335,7 +1335,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(cls.CAPABILITIES, ("tempo_sync",))
         self.assertEqual(cls.LATENCY_SAMPLES, 0)
         self.assertEqual(cls.TIER, _component.AUDIODSP)
-        self.assertEqual(cls.REQUIRES, ("audioecho",))
+        self.assertEqual(cls.REQUIRES, ("audiospace",))
         effect = cls(silence_src(512), sample_rate=RATE)
         self.assertEqual(effect.latency_samples, 0)
         self.assertEqual(effect.capabilities, ("tempo_sync",))

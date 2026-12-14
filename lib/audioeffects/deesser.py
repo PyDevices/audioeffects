@@ -23,9 +23,9 @@ test file ties its claim sentences to tests.
 # picking noise and cymbal edge). Listen puts the detector's own band on
 # the output so you can hear what it is reacting to.
 #
-# Portability tier: audiodsp. `audiobiquad` for a crossover whose tail
-# reaches exact zero, `audiodynamics` for the relative-threshold detector that
-# is the whole point of the circuit, `audioroute` for the parallel routing. It
+# Portability tier: audiodsp. `audiotone.Biquad` for a crossover whose tail
+# reaches exact zero, `audiotone.Dynamics` for the detector that
+# is the whole point of the circuit, `audioutility.Splitter` for parallel routing. It
 # will not import on a stock CircuitPython board.
 #
 # Cost. Four biquads, one detector pair and one gain cell per frame, plus
@@ -55,7 +55,7 @@ test file ties its claim sentences to tests.
 #   relative threshold. (CircuitPython 10's float mixer, which truncated
 #   toward zero, spread 2.643 dB and missed at both HF-only patches.)
 # * The 902's release is a constant 925 dB/sec - a straight *line* in
-#   dB. `audiodynamics` releases with a one-pole in linear gain, so the rate
+#   dB. `audiotone.Dynamics` releases with a one-pole in linear gain, so the rate
 #   can be tuned to the 902's and the shape cannot. `Release` is therefore in
 #   milliseconds, and the 3.5 ms default is the setting that lands the rate:
 #   measured at 48 kHz, 7.01 dB of an 8.12 dB recovery in 7.50 ms, which is
@@ -92,7 +92,7 @@ test file ties its claim sentences to tests.
 # * The 902 splits at 12 dB/octave, maximally flat. The audio path here is
 #   Linkwitz-Riley 4 (two cascaded Butterworth sections a side) because
 #   HF-only mode sums the two halves and a single 12 dB/octave pair nulls at
-#   the crossing; the detector's band is `audiodynamics`' own side chain, a
+#   the crossing; the detector uses the side chain of `audiotone.Dynamics`, a
 #   cascade of two one-poles, which is -6 dB at its corner and about
 #   10.3 dB/octave. Neither half is the 902's filter and the class claims
 #   neither. Its `Frequency` control does track both corners, which is the
@@ -128,17 +128,13 @@ import audiomixer
 from . import _component
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:      # a stock CircuitPython board, or an old audiodsp
-    audiobiquad = None
+    audiotone = None
 try:
-    import audiodynamics
+    import audioutility
 except ImportError:
-    audiodynamics = None
-try:
-    import audioroute
-except ImportError:
-    audioroute = None
+    audioutility = None
 
 
 #: A Butterworth section; two cascaded a side make the Linkwitz-Riley 4 pair
@@ -198,8 +194,8 @@ class DeEsser(_component.Component):
     patches.
 
     Latency is zero, and no setting adds any. The tail reaches exact zero
-    within 256 samples. It needs `audiobiquad`, `audiodynamics` and
-    `audioroute`, so a stock CircuitPython board can't run it.
+    within 256 samples. It needs `audiotone` and
+    `audioutility`, so a stock CircuitPython board can't run it.
     """
 
     #: Construction arms the voices on silence (`Component._play_voice`),
@@ -211,7 +207,7 @@ class DeEsser(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiobiquad", "audiodynamics", "audioroute")
+    REQUIRES = ("audiotone", "audioutility")
 
     #: `()`, and the dossier's reason: sibilance has nothing to do with
     #: tempo. Nothing in this class reads `self._transport()`.
@@ -225,7 +221,7 @@ class DeEsser(_component.Component):
     #: no tail at all - the audio never enters a filter - and HF-only mode's
     #: longest is the Butterworth pair at the bottom of the Frequency span:
     #: 170 samples at a 800 Hz corner at 48 kHz, 51 at 2.5 kHz, 14 at 8 kHz,
-    #: every one of them reaching exact zero, which is what `audiobiquad`
+    #: every one of them reaching exact zero, which is what `audiotone.Biquad`
     #: exists for. The numbers are in the evidence pack.
     #:
     #: After a reset, a rejoin or a control move the detector can leave
@@ -297,7 +293,7 @@ class DeEsser(_component.Component):
                     if seeded[index] else raw[index]
                     for index in range(len(raw)))
 
-        # The block adapter. `audioroute.MidSide` at width 1 is the exact
+        # The block adapter. `audioutility.MidSide` at width 1 is the exact
         # identity (its own docstring says so, and it is measured in the
         # evidence pack), it re-blocks any source to 256 frames - which is
         # what keeps a 32768-frame source from overrunning a Splitter's
@@ -306,19 +302,19 @@ class DeEsser(_component.Component):
         # depends on that.
         adapter = getattr(self, "_kept_adapter", None)
         if adapter is None:
-            adapter = audioroute.MidSide(width=1.0, sample_rate=rate,
+            adapter = audioutility.MidSide(width=1.0, sample_rate=rate,
                                          channel_count=channels)
             adapter.play(self._source)
 
-        top = audioroute.Splitter(adapter, taps=4)
-        raw = audioroute.Splitter(top.tap(3), taps=2)
+        top = audioutility.Splitter(adapter, taps=4)
+        raw = audioutility.Splitter(top.tap(3), taps=2)
 
         corner = self._hz(frequency)
-        lows = [audiobiquad.Biquad(mode=audiobiquad.LOW_PASS,
+        lows = [audiotone.Biquad(mode=audiotone.LOW_PASS,
                                    frequency=corner, Q=_BUTTERWORTH_Q,
                                    sample_rate=rate, channel_count=channels)
                 for _ in range(2)]
-        highs = [audiobiquad.Biquad(mode=audiobiquad.HIGH_PASS,
+        highs = [audiotone.Biquad(mode=audiotone.HIGH_PASS,
                                     frequency=corner, Q=_BUTTERWORTH_Q,
                                     sample_rate=rate, channel_count=channels)
                  for _ in range(2)]
@@ -326,7 +322,7 @@ class DeEsser(_component.Component):
         lows[1].play(lows[0])
         highs[0].play(top.tap(2))
         highs[1].play(highs[0])
-        band = audioroute.Splitter(highs[1], taps=2)
+        band = audioutility.Splitter(highs[1], taps=2)
 
         # Which stream the one gain cell works on: the whole signal in
         # broadband mode, the high band alone in HF-only. A mixer rather than
@@ -349,8 +345,8 @@ class DeEsser(_component.Component):
         pre.voice[0].level = 0.0 if band_only else 1.0
         pre.voice[1].level = 1.0 if band_only else 0.0
 
-        duck = audiodynamics.Dynamics(
-            audiodynamics.DYN_LIMIT,
+        duck = audiotone.Dynamics(
+            audiotone.DYN_LIMIT,
             # The 902 has no threshold control; this one is the *relative*
             # allowance, and `relative_threshold` is what makes it relative.
             threshold_db=-sensitivity_db,
@@ -384,9 +380,9 @@ class DeEsser(_component.Component):
         # so ending in a mixer would make this class silent on a board the
         # moment something was chained after it. Measured: it rendered
         # silence on `circuitpython-effects` for every probe until this node
-        # existed. `audioroute.MidSide` at width 1 is the exact identity and
+        # existed. `audioutility.MidSide` at width 1 is the exact identity and
         # its `reset_buffer` clears its own cursor and nothing else.
-        tail = audioroute.MidSide(width=1.0, sample_rate=rate,
+        tail = audioutility.MidSide(width=1.0, sample_rate=rate,
                                   channel_count=channels)
         tail.play(out)
 
@@ -515,7 +511,7 @@ class DeEsser(_component.Component):
         output at every buffer size but 256 frames (audiocomponents#191).
 
         Nothing here touches the source until `_prime` does:
-        `audioroute.MidSide.play()` sets its source without fetching, the
+        `audioutility.MidSide.play()` sets its source without fetching, the
         `Splitter`s take theirs in the constructor, and only
         `MixerVoice.play` pulls. A reset arms the voices on silence
         (`reset`), so a class reset at Range 0, or moved to it before the

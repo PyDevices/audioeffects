@@ -50,7 +50,7 @@ class MultibandCompressor(_component.Component):
     **Boards.** At three bands its costliest patch was measured at 54 % of a
     block on an ESP32-P4 and 107 % on an ESP32-S3, so the S3 can't keep up.
     Built with `bands=2` it was 34 % and 71 %, so on an S3 build it that
-    way. It needs `audiobiquad`, `audiodynamics` and `audioroute`, so a
+    way. It needs `audiotone` and `audioutility`, so a
     stock CircuitPython board can't run it.
     """
 

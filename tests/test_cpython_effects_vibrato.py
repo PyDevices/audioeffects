@@ -267,7 +267,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(len(cls.PATCHES), 7)
         self.assertEqual(cls.CAPABILITIES, ())
         self.assertEqual(cls.TIER, _component.AUDIODSP)
-        self.assertEqual(cls.REQUIRES, ("audioecho",))
+        self.assertEqual(cls.REQUIRES, ("audiospace",))
         effect = build()
         self.assertEqual(effect.latency_samples, 192)
         self.assertEqual(effect.patch_index, 0)
@@ -905,13 +905,13 @@ class TheClaims(unittest.TestCase):
         self.assertEqual(effect.latency_samples, 176)
 
     def test_construction_needs_audioecho(self):
-        saved = sys.modules["audioecho"]
-        sys.modules["audioecho"] = None
+        saved = sys.modules["audiospace"]
+        sys.modules["audiospace"] = None
         try:
             with self.assertRaises(ImportError):
                 build(frames=256)
         finally:
-            sys.modules["audioecho"] = saved
+            sys.modules["audiospace"] = saved
 
 
 CLAIMS = (

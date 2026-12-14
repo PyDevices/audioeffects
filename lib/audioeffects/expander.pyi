@@ -44,7 +44,7 @@ class Expander(_component.Component):
     with Key Listen on, when the key filters ring on after your signal
     stops: `tail_samples` bounds that ring, under 6000 frames at 48 kHz.
 
-    **On a board.** The class needs audiodsp's `audiodynamics`, and on a
+    **On a board.** The class needs audiodsp's `audiotone`, and on a
     board without it construction raises `ImportError`.
     """
 

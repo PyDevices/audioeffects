@@ -94,7 +94,7 @@ class Saturation(_component.Component):
     runs one oversampling factor lower and was measured at 40 %, so play it
     when you stack effects.
 
-    It needs `audioshaper`, `audiobiquad`, `audioroute` and `audioecho`, so
+    It needs `audiotone`, `audioutility` and `audiospace`, so
     a stock CircuitPython board can't run it.
     """
 

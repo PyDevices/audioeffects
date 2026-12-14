@@ -59,7 +59,7 @@ class GraphicEQ(_component.Component):
     exact zero out, and `tail_samples` bounds the ring for the settings in
     force, after a knob move too. A mono source gets the same curve.
 
-    It needs `audiobiquad`, so a stock CircuitPython board can't run it.
+    It needs `audiotone`, so a stock CircuitPython board can't run it.
     """
 
     NAME: str

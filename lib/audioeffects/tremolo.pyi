@@ -97,7 +97,7 @@ class Tremolo(_component.Component):
     sample, not every block, so at 48 kHz it leaves no block-rate buzz
     within 80 dB of your signal. Latency and tail are zero at every setting.
 
-    **On a board.** The class needs audiodsp's `audiomath`, and on a board
+    **On a board.** The class needs audiodsp's `audioutility`, and on a board
     without it construction raises `ImportError`.
     """
 

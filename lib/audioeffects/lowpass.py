@@ -53,8 +53,8 @@ class's test file ties its claim sentences to tests.
 # rate** - swept over the whole Frequency travel it is within **0.0104 dB** of
 # its 0.05 dB bar.
 #
-# **Portability tier: audiodsp** (`REQUIRES = ("audiobiquad",)`). Both filter
-# sections and the trim are `audiobiquad.Biquad` - float state, and a tail
+# **Portability tier: audiodsp** (`REQUIRES = ("audiotone",)`). Both filter
+# sections and the trim are `audiotone.Biquad` - float state, and a tail
 # that reaches exact zero. The ported `synthio.Biquad` cannot: a `LowPass` at
 # 100 Hz parks on 1 LSB of DC and a 40 Hz one at Q 8 on 4 LSB, and they hold
 # it for ever (audiodsp#23, dossier A3 and A14), which is Tier 1's first
@@ -84,7 +84,7 @@ class's test file ties its claim sentences to tests.
 # `self._transport()`.
 #
 # **Mix, and what it means at 24 dB/oct.** Mix is the section-level crossfade
-# `audiobiquad` already has, set on every section at once. At 0 every section
+# `audiotone.Biquad` already has, set on every section at once. At 0 every section
 # writes its input sample back unchanged, so the whole class is a byte-exact
 # wire (measured: a three-section chain at `mix=0` hashes to the source's own
 # digest). At 1 it is the full cascade. In between, at 12 dB/oct it is exactly
@@ -98,9 +98,9 @@ class's test file ties its claim sentences to tests.
 VENDOR = "PyDevices"
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:                     # pragma: no cover - a stock board
-    audiobiquad = None                  # `_require_modules` raises for us
+    audiotone = None                  # `_require_modules` raises for us
 
 from . import _component
 
@@ -122,7 +122,7 @@ BUTTERWORTH_HIGH = 1.3065629648763766
 #: the panel's own "flat" position stands for.
 FLAT_Q = 0.7071067811865476
 
-#: `audiobiquad`'s own clamp (`AUDIODSP_FILTER_F32_MIN_Q` / `MAX_Q`),
+#: The clamp in `audiotone.Biquad` (`AUDIODSP_FILTER_F32_MIN_Q` / `MAX_Q`),
 #: mirrored because the module does not export it. Resonance 16 at
 #: 24 dB/oct asks for 29.56, which is inside it.
 MIN_Q = 0.05
@@ -130,7 +130,7 @@ MAX_Q = 60.0
 
 #: The trim is one high shelf at a subsonic corner, which is a broadband
 #: gain everywhere above it: no node on the palette gives gain above unity
-#: (`MixerVoice.level` clamps to 0..1, `audiomath.Multiply` only
+#: (`MixerVoice.level` clamps to 0..1, `audioutility.Multiply` only
 #: attenuates), and there is no route from Python to a biquad's `b`
 #: coefficients, so the shelf is how a low-pass gets its make-up. Measured
 #: on this node at 48 000 / 44 100 / 22 050 Hz and -12/-6/+6/+12 dB: flat to
@@ -171,7 +171,7 @@ class LowPass(_component.Component):
     stay off the rails. Trim at its top can still push the output onto the
     rails.
 
-    **On a board.** The class needs audiodsp's `audiobiquad`, and on a board
+    **On a board.** The class needs audiodsp's `audiotone`, and on a board
     without it construction raises `ImportError`.
     """
 
@@ -181,7 +181,7 @@ class LowPass(_component.Component):
     VERSION = '0.0.2'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiobiquad",)
+    REQUIRES = ("audiotone",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -250,15 +250,15 @@ class LowPass(_component.Component):
         channels = self._channel_count
 
         def section(mode):
-            node = audiobiquad.Biquad(mode=mode, frequency=1000.0, Q=FLAT_Q,
+            node = audiotone.Biquad(mode=mode, frequency=1000.0, Q=FLAT_Q,
                                       gain_db=0.0, mix=0.0,
                                       sample_rate=rate,
                                       channel_count=channels)
             return self._own(node, reset=True, deinit=True)
 
-        self._pole_one = section(audiobiquad.LOW_PASS)
-        self._pole_two = section(audiobiquad.LOW_PASS)
-        self._trim = section(audiobiquad.HIGH_SHELF)
+        self._pole_one = section(audiotone.LOW_PASS)
+        self._pole_two = section(audiotone.LOW_PASS)
+        self._trim = section(audiotone.HIGH_SHELF)
 
         upstream = self._source
         for node in self._nodes:

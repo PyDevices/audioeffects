@@ -24,7 +24,7 @@ class's test file ties its claim sentences to tests.
 # knob turn from patch 0's own default corner - and the peak stands
 # **+17.46 dB where the knob says +18.06**, 0.6 dB shy; at 44.1 kHz with
 # Resonance 16 it is 2.68 dB shy. The cause is under this class and it is
-# arithmetic, not a bug in the cut: `audiobiquad` derives its coefficients in
+# arithmetic, not a bug in the cut: `audiotone.Biquad` derives its coefficients in
 # double and stores the five it uses as `float`
 # (`audiodsp/src/shared/audiodsp_filter_f32.h:103`), and a resonant pole pair's
 # corner gain is set by `1 + a1 + a2`, which at a 10 Hz corner is 1.7e-6 -
@@ -58,11 +58,11 @@ class's test file ties its claim sentences to tests.
 # `(1+cos w0)/2, -(1+cos w0), (1+cos w0)/2` sums to exactly zero at `z = 1`
 # (RBJ, the dossier's S1), so DC is not attenuated, it is *removed*: a step
 # settles to exact zero and a held offset decays away. That is the class's
-# whole musical job, and it is why this class is `audiobiquad` and not
+# whole musical job, and it is why this class uses `audiotone.Biquad` over
 # `synthio.Biquad`.
 #
-# **Portability tier: audiodsp** (`REQUIRES = ("audiobiquad",)`). Both filter
-# sections and the trim are `audiobiquad.Biquad` - float state, and a state
+# **Portability tier: audiodsp** (`REQUIRES = ("audiotone",)`). Both filter
+# sections and the trim are `audiotone.Biquad` - float state, and a state
 # word below 1e-20 written as exact zero. The ported `synthio.Biquad` cannot
 # do the paragraph above: its Q12 integer memory has fixed points, and a
 # `HighPass` parks on **-71 LSB of DC at a 10 Hz corner, -18 at 20 Hz and -8
@@ -95,7 +95,7 @@ class's test file ties its claim sentences to tests.
 # `self._transport()`.
 #
 # **Mix, and what it means at 24 dB/oct.** Mix is the section-level crossfade
-# `audiobiquad` already has, set on every section in use at once. At 0 every
+# `audiotone.Biquad` already has, set on every section in use at once. At 0 every
 # section writes its input sample back unchanged, so the whole class is a
 # byte-exact wire. At 1 it is the full cascade, and T1's exact zero at DC is a
 # statement about *that* setting: between the two the dry path carries DC
@@ -110,9 +110,9 @@ class's test file ties its claim sentences to tests.
 VENDOR = "PyDevices"
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:                     # pragma: no cover - a stock board
-    audiobiquad = None                  # `_require_modules` raises for us
+    audiotone = None                  # `_require_modules` raises for us
 
 from . import _component
 
@@ -132,7 +132,7 @@ BUTTERWORTH_HIGH = 1.3065629648763766
 #: the panel's own "flat" position stands for.
 FLAT_Q = 0.7071067811865476
 
-#: `audiobiquad`'s own clamp (`AUDIODSP_FILTER_F32_MIN_Q` / `MAX_Q`),
+#: The clamp in `audiotone.Biquad` (`AUDIODSP_FILTER_F32_MIN_Q` / `MAX_Q`),
 #: mirrored because the module does not export it. Resonance 16 at
 #: 24 dB/oct asks for 29.56, which is inside it.
 MIN_Q = 0.05
@@ -140,7 +140,7 @@ MAX_Q = 60.0
 
 #: The trim is one high shelf at a subsonic corner, which is a broadband
 #: gain everywhere above it: no node on the palette gives gain above unity
-#: (`MixerVoice.level` clamps to 0..1, `audiomath.Multiply` only
+#: (`MixerVoice.level` clamps to 0..1, `audioutility.Multiply` only
 #: attenuates), and there is no route from Python to a biquad's `b`
 #: coefficients, so the shelf is how a high-pass gets its make-up. Measured
 #: on this node at 48 000 / 44 100 / 22 050 Hz and -12/-6/+6/+12 dB: flat to
@@ -184,7 +184,7 @@ class HighPass(_component.Component):
     stay off the rails. Trim at its top can still push the output onto the
     rails.
 
-    **On a board.** The class needs audiodsp's `audiobiquad`, and on a board
+    **On a board.** The class needs audiodsp's `audiotone`, and on a board
     without it construction raises `ImportError`.
     """
 
@@ -194,7 +194,7 @@ class HighPass(_component.Component):
     VERSION = '0.0.2'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiobiquad",)
+    REQUIRES = ("audiotone",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -278,15 +278,15 @@ class HighPass(_component.Component):
         channels = self._channel_count
 
         def section(mode):
-            node = audiobiquad.Biquad(mode=mode, frequency=1000.0, Q=FLAT_Q,
+            node = audiotone.Biquad(mode=mode, frequency=1000.0, Q=FLAT_Q,
                                       gain_db=0.0, mix=0.0,
                                       sample_rate=rate,
                                       channel_count=channels)
             return self._own(node, reset=True, deinit=True)
 
-        self._pole_one = section(audiobiquad.HIGH_PASS)
-        self._pole_two = section(audiobiquad.HIGH_PASS)
-        self._trim = section(audiobiquad.HIGH_SHELF)
+        self._pole_one = section(audiotone.HIGH_PASS)
+        self._pole_two = section(audiotone.HIGH_PASS)
+        self._trim = section(audiotone.HIGH_SHELF)
 
         upstream = self._source
         for node in self._nodes:

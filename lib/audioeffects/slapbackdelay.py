@@ -21,9 +21,9 @@ from .chorus import nominal_damping_hz
 from .digitaldelay import laps_to_zero, whole_frames
 
 try:
-    import audioecho
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = None
+    audiospace = None
 
 
 #: The Time span, fixed on every instance (dossier section 6): 40-250 ms, log.
@@ -188,7 +188,7 @@ class SlapbackDelay(_component.Component):
     TIER = _component.AUDIODSP
     #: The exact constructor values a rack's reset puts back with the knobs.
     _KEPT = ('_time_exact',)
-    REQUIRES = ("audioecho",)
+    REQUIRES = ("audiospace",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -285,7 +285,7 @@ class SlapbackDelay(_component.Component):
                   tone_hz,
                   _option(wow_cents, DEFAULTS[WOW_I]),
                   _option(repeats, DEFAULTS[REPEATS_I]))
-        self._delay = audioecho.FeedbackDelay(
+        self._delay = audiospace.FeedbackDelay(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             max_delay_ms=LINE_MS,

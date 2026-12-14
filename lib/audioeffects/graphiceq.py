@@ -88,7 +88,7 @@ test file ties its claim sentences to tests.
 # clips at the first section -- an M-108's op-amps do too. Pull `Volume` down
 # when you push `Gain` up, or push the bank instead.
 #
-# `audiodsp` tier: it needs `audiobiquad`. The ported `synthio.Biquad` holds
+# `audiodsp` tier: it needs `audiotone`. The ported `synthio.Biquad` holds
 # DC after silence at exactly this bank's bottom two bands -- +7 LSB at 31.25 Hz
 # and +5 LSB with all ten engaged, for ever (audiodsp#23). Those are the numbers
 # that made the DC-clean node (audiodsp#39); on it every one of them is exact
@@ -103,10 +103,10 @@ test file ties its claim sentences to tests.
 #
 # A ten-band octave graphic EQ with proportional Q, after the MXR M-108.
 #
-# `audiodsp` tier: it needs `audiobiquad`, whose float state is what lets a
+# `audiodsp` tier: it needs `audiotone.Biquad`, whose float state is what lets a
 # 31.25 Hz band reach exact zero after silence.
 #
-# Twelve `audiobiquad.Biquad` nodes in series -- `Gain`, nine bells, the
+# Twelve `audiotone.Biquad` nodes in series -- `Gain`, nine bells, the
 # 16 kHz shelf, `Volume`. A band inside the detent is crossfaded out
 # (`mix = 0`), so it is a wire byte for byte while its knob still turns.
 
@@ -117,9 +117,9 @@ import math
 from . import _component
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:      # a stock CircuitPython board, or an old audiodsp
-    audiobiquad = None
+    audiotone = None
 
 
 #: The M-108's own centres: exact octave doublings from 31.25 Hz, not the ISO
@@ -151,7 +151,7 @@ _SHELF_Q = 0.7071067811865475
 
 #: The corner of the two level sections. A `HIGH_SHELF` is the only shape on
 #: this palette that can give gain above unity (`audiomixer` clamps its level
-#: to 1.0 silently, `audiomath.Multiply` can only attenuate), and 5 Hz is the
+#: to 1.0 silently, `audioutility.Multiply` can only attenuate), and 5 Hz is the
 #: corner at which +12 dB measures +12.00 dB at 30 Hz as well as at 10 kHz.
 #: At 10 Hz the 30 Hz reading is already 0.22 dB short.
 _LEVEL_CORNER_HZ = 5.0
@@ -237,7 +237,7 @@ class GraphicEQ(_component.Component):
     exact zero out, and `tail_samples` bounds the ring for the settings in
     force, after a knob move too. A mono source gets the same curve.
 
-    It needs `audiobiquad`, so a stock CircuitPython board can't run it.
+    It needs `audiotone`, so a stock CircuitPython board can't run it.
     """
 
     NAME = 'GraphicEQ'
@@ -246,7 +246,7 @@ class GraphicEQ(_component.Component):
     VERSION = '0.0.1'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiobiquad",)
+    REQUIRES = ("audiotone",)
 
     #: The transport is never read: nothing here is tempo-dependent, and a
     #: filter bank has no rate to lock to.
@@ -349,7 +349,7 @@ class GraphicEQ(_component.Component):
                               if self._built_hz[index] != asked[index])
 
         # Head: Gain, before the bank, as the panel reads.
-        self._gain = self._own(self._section(audiobiquad.HIGH_SHELF,
+        self._gain = self._own(self._section(audiotone.HIGH_SHELF,
                                              _LEVEL_CORNER_HZ, _SHELF_Q))
         self._gain.play(self._source)
         previous = self._gain
@@ -358,7 +358,7 @@ class GraphicEQ(_component.Component):
         self._sections = []
         for index in range(self._BANDS):
             shelf = index == self._BANDS - 1
-            mode = audiobiquad.HIGH_SHELF if shelf else audiobiquad.PEAKING_EQ
+            mode = audiotone.HIGH_SHELF if shelf else audiotone.PEAKING_EQ
             # A bell's Q is replaced on every macro move by the law; the
             # shelf's is not a bandwidth and stays where it is put.
             node = self._own(self._section(mode, self._built_hz[index],
@@ -368,7 +368,7 @@ class GraphicEQ(_component.Component):
             previous = node
 
         # Tail: Volume, after the bank.
-        self._volume = self._own(self._section(audiobiquad.HIGH_SHELF,
+        self._volume = self._own(self._section(audiotone.HIGH_SHELF,
                                                _LEVEL_CORNER_HZ, _SHELF_Q))
         self._volume.play(previous)
         self._output = self._volume
@@ -382,7 +382,7 @@ class GraphicEQ(_component.Component):
         """One node, muted. Every section starts as a wire and `_apply_macro`
         is the only thing that ever un-mutes one, so the constructor and a
         later `set_macro` cannot disagree about what a detent means."""
-        return audiobiquad.Biquad(mode=mode, frequency=frequency, Q=q,
+        return audiotone.Biquad(mode=mode, frequency=frequency, Q=q,
                                   gain_db=0.0, mix=0.0,
                                   sample_rate=self._sample_rate,
                                   channel_count=self._channel_count)
@@ -409,7 +409,7 @@ class GraphicEQ(_component.Component):
             # `mix = 0` makes the kernel compute `1.0f * x + 0.0f * y`, which
             # is the input sample exactly. A `gain_db = 0` section used to
             # drift up to 5 LSB at 31.25 Hz over 24000 frames and no longer
-            # does -- audiobiquad's transposed direct form II (audiodsp#64) is
+            # does -- the transposed direct form II in `audiotone.Biquad` (audiodsp#64) is
             # bit-transparent at 0 dB at all ten centres, measured in
             # `tests/test_cpython_effects_graphiceq.py`. So what this branch
             # buys now is the section's work and `_wake`'s state hygiene, not

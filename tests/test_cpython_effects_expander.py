@@ -510,13 +510,13 @@ class TheClaims(unittest.TestCase):
         self.assertEqual(Expander.LATENCY_SAMPLES, 0)
 
     def test_construction_needs_audiodynamics(self):
-        saved = sys.modules["audiodynamics"]
-        sys.modules["audiodynamics"] = None
+        saved = sys.modules["audiotone"]
+        sys.modules["audiotone"] = None
         try:
             with self.assertRaises(ImportError):
                 build_for_check(Expander)
         finally:
-            sys.modules["audiodynamics"] = saved
+            sys.modules["audiotone"] = saved
 
 
 CLAIMS = (

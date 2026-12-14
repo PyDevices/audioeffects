@@ -108,7 +108,7 @@ class PingPongDelay(_component.Component):
     knob's span clamps to the nearer stop, a `tone_hz` or `cut_hz` of 0 or
     less is that filter out, and NaN takes the option's default. `reset()`
     empties the line and returns to patch 0. The class needs audiodsp's
-    `audioecho`, and on a board without it construction raises
+    `audiospace`, and on a board without it construction raises
     `ImportError`.
     """
 

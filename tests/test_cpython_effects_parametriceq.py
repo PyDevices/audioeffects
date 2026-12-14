@@ -109,7 +109,7 @@ class SurfaceTest(unittest.TestCase):
         effect = parametriceq.ParametricEQ.create(source(), SAMPLE_RATE)
         self.addCleanup(effect.deinit)
         self.assertEqual(effect.TIER, 'audiodsp')
-        self.assertEqual(effect.REQUIRES, ("audiobiquad",))
+        self.assertEqual(effect.REQUIRES, ("audiotone",))
         self.assertEqual(effect.capabilities, ())
         self.assertEqual(effect.latency_samples, 0)
         self.assertEqual(len(effect.MACRO_LABELS), 16)
@@ -479,7 +479,7 @@ class ThePlayersText(unittest.TestCase):
             parametriceq.ParametricEQ, SAMPLE_RATE, delayed=True))
 
     def test_construction_needs_audiobiquad(self):
-        self.assertEqual(parametriceq.ParametricEQ.REQUIRES, ("audiobiquad",))
+        self.assertEqual(parametriceq.ParametricEQ.REQUIRES, ("audiotone",))
         self.assertEqual(kit_player.missing_module_problems(
             parametriceq.ParametricEQ, SAMPLE_RATE), [])
 

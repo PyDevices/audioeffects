@@ -51,7 +51,7 @@ ends, the tail rings out as it would on silence.
 zero once your input stops, at every Feedback and Spread, stereo and mono.
 Pass a lower `max_time_ms` for a shorter line: Time then stops at that
 ceiling, and `get_macro(0)` shows where it stopped. The class needs
-audiodsp's `audioecho`, and on a board without it construction raises
+audiodsp's `audiospace`, and on a board without it construction raises
 `ImportError`. `character` must be `"varispeed"` or `"sliding-head"`.
 
 **Cost.** Measured at v0.6.2 at the default and every patch, the full class
@@ -76,9 +76,9 @@ from .chorus import nominal_damping_hz
 from .digitaldelay import DIVISION_BEATS, laps_to_zero, whole_frames
 
 try:
-    import audioecho
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = None
+    audiospace = None
 
 
 CHARACTERS = ("varispeed", "sliding-head")
@@ -349,7 +349,7 @@ class TapeDelay(_component.Component):
     TIER = _component.AUDIODSP
     #: The exact constructor values a rack's reset puts back with the knobs.
     _KEPT = ('_glide_exact', '_time_exact')
-    REQUIRES = ("audioecho",)
+    REQUIRES = ("audiospace",)
 
     CAPABILITIES = ("tempo_sync",)
     _SYNC_MACRO = SYNC_I
@@ -496,7 +496,7 @@ class TapeDelay(_component.Component):
                   _option(spread, DEFAULTS[SPREAD_I]),
                   1.0 if sync else 0.0,
                   _option(division, DEFAULTS[DIVISION_I]))
-        self._delay = audioecho.FeedbackDelay(
+        self._delay = audiospace.FeedbackDelay(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             max_delay_ms=max_time_ms + LINE_HEADROOM_MS,

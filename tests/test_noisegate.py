@@ -41,8 +41,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "support"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import audiocore                                             # noqa: E402
-import audiodynamics                                         # noqa: E402
 import audioeffects                                          # noqa: E402
+import audiotone                                         # noqa: E402
 import kit_probes as probes                                  # noqa: E402
 from audioeffects import _component as component             # noqa: E402
 from audioeffects import noisegate as noisegate_module  # noqa: E402
@@ -173,7 +173,7 @@ class UnclearedGate(NoiseGate):
     NAME = 'UnclearedGate'
 
     def _own(self, node, reset=True, deinit=True):
-        if isinstance(node, audiodynamics.Dynamics):
+        if isinstance(node, audiotone.Dynamics):
             reset = False
         return NoiseGate._own(self, node, reset=reset, deinit=deinit)
 
@@ -562,7 +562,7 @@ class Tier1Invariants(unittest.TestCase):
             if not hasattr(node, "deinit"):
                 continue
             if not hasattr(node, "_get_buffer"):
-                # audioroute.Splitter releases (audiodsp#58) but is not a
+                # audioutility.Splitter releases (audiodsp#58) but is not a
                 # sample itself; its taps are, and they are in the list.
                 self.assertTrue(node._deinited)
                 continue
@@ -788,8 +788,8 @@ class Tier2Traits(unittest.TestCase):
     def _bare_node_opens(self, data, low=-30.0, high=0.0, steps=16):
         for _ in range(steps):
             middle = (low + high) / 2.0
-            node = audiodynamics.Dynamics(
-                audiodynamics.DYN_GATE, threshold_db=middle, attack_ms=1.0,
+            node = audiotone.Dynamics(
+                audiotone.DYN_GATE, threshold_db=middle, attack_ms=1.0,
                 release_ms=10.0, hold_ms=20.0, depth_db=-80.0,
                 sample_rate=RATE, channel_count=2)
             node.play(probes.ArraySource(data, rate=RATE))
@@ -943,7 +943,7 @@ class TheClaims(unittest.TestCase):
                 finally:
                     sys.modules[name] = saved
         self.assertEqual(NoiseGate.REQUIRES,
-                         ("audiodynamics", "audioroute", "audiomath"))
+                         ("audiotone", "audioutility"))
 
 
 CLAIMS = (
@@ -1034,8 +1034,8 @@ CLAIMS = (
      "than the sine, because the key band rings on the square's edges.",
      ("Tier2Traits.test_g6_equal_peak_material_is_disconfirmed_and_stays_"
       "measured",)),
-    ("The class needs audiodsp's `audiodynamics`, `audioroute` and "
-     "`audiomath`, and on a board without any of them construction raises "
+    ("The class needs audiodsp's `audiotone` and `audioutility`, "
+     "and on a board without either of them construction raises "
      "`ImportError`.",
      ("TheClaims.test_construction_needs_three_audiodsp_modules",)),
 )
