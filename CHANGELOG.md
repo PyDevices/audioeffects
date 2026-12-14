@@ -8,6 +8,10 @@ together from PyDevices/audiocomponents, and the history from v0.4.2rc1 back
 covers both packages. Releases up to and including audiodsp's v0.1.1 shipped
 both packages from audiodsp, and are recorded in its changelog.
 
+## v0.5.4rc4 (2026-12-14)
+
+- effects: run on audiodsp's five new modules (#58)
+
 ## v0.5.4rc3 (2026-12-11)
 
 - panel_view: the effect panel is applibs.ui.controls.effect_panel now (#56)
