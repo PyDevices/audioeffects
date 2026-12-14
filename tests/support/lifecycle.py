@@ -2537,7 +2537,7 @@ class LoudJump(Plain):
         Plain._build(self, mix, gain, patch)
 
     def _arm(self):
-        self._shaper.play(self._source, loop=True)
+        self._shaper.play(self._source)
         self._mixer.voice[0].play(self._shaper, loop=True)
         self._mixer.voice[1].play(self._dc, loop=True)
 

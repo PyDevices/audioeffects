@@ -758,7 +758,7 @@ class TestOverdriveTheOutputPole(unittest.TestCase):
                            symmetry=symmetry)
             try:
                 computed = effect._shaper_dc()
-                effect._shaper.play(effect._quiet, loop=True)
+                effect._shaper.play(effect._quiet)
                 block = None
                 for _ in range(4):
                     _state, data = probes.audiocore.get_buffer(effect._shaper)
