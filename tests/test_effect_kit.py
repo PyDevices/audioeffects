@@ -315,7 +315,7 @@ class StateTest(unittest.TestCase):
         A node type with no `deinit()` cannot be released by anybody, so a
         class that builds one is not at fault for it. Reported as one number
         with real leaks, it made every audiodsp-tier class read like a leak.
-        `audioroute.Splitter` was that node until audiodsp#58 gave it a
+        `audioutility.Splitter` was that node until audiodsp#58 gave it a
         `deinit()`; Compressor now releases everything, and the gap half is
         held to its behaviour with a planted node that has none.
         """

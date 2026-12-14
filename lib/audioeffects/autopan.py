@@ -13,7 +13,7 @@ test file ties its claim sentences to tests.
 # Grade design: the three published centre-attenuation conventions (3.01 /
 # 4.5 / 6.02 dB), a per-sample oscillator, and a mono wire.
 #
-# One processing node: source -> audiomath.Multiply. The modulator is a
+# One processing node: source -> audioutility.Multiply. The modulator is a
 # synthio.Synthesizer with two Notes (left / right gain) whose waveform is
 # one period of the pan law. Rate is the notes' frequency, so the pull is
 # one block of oscillator, not a whole-period RawSample. Depth 0 is
@@ -42,9 +42,9 @@ from array import array
 from . import _component
 
 try:
-    import audiomath
+    import audioutility
 except ImportError:
-    audiomath = None
+    audioutility = None
 
 import synthio
 
@@ -71,7 +71,7 @@ class AutoPan(_component.Component):
     **Timing.** Latency is zero at every setting, and so is the tail:
     nothing looks ahead and nothing rings on.
 
-    **On a board.** The class needs audiodsp's `audiomath`, and on a board
+    **On a board.** The class needs audiodsp's `audioutility`, and on a board
     without it construction raises `ImportError`.
     """
 
@@ -81,7 +81,7 @@ class AutoPan(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiomath",)
+    REQUIRES = ("audioutility",)
 
     CAPABILITIES = ("tempo_sync",)
     _SYNC_MACRO = 6
@@ -150,7 +150,7 @@ class AutoPan(_component.Component):
         if self._channel_count == 1:
             self._output = self._source
         else:
-            node = audiomath.Multiply(
+            node = audioutility.Multiply(
                 sample_rate=self._sample_rate,
                 channel_count=self._channel_count, mix=1.0)
             node.play(self._source)

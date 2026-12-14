@@ -21,11 +21,11 @@ from .digitaldelay import laps_to_zero, whole_frames
 
 try:
     import audiodelays
-    import audioecho
     import audiomixer
-    import audioroute
+    import audiospace
+    import audioutility
 except ImportError:                     # pragma: no cover - a stock board
-    audiodelays = audioecho = audiomixer = audioroute = None
+    audiodelays = audiomixer = audiospace = audioutility = None
 
 
 PITCH_I, FINE_I, MIX_I, DELAY_I, FEEDBACK_I = range(5)
@@ -166,7 +166,7 @@ class PitchShifter(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioecho", "audioroute")
+    REQUIRES = ("audiospace", "audioutility")
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -260,18 +260,18 @@ class PitchShifter(_component.Component):
         # The borrowed source's only reader: a width-1 MidSide is the source
         # byte for byte in 256-frame blocks, and it is what Mix 0 hands
         # back, so a move to or from Mix 0 never skips or repeats a frame.
-        self._head = self._own(audioroute.MidSide(
+        self._head = self._own(audioutility.MidSide(
             self._source, width=1.0, sample_rate=rate,
             channel_count=channels), reset=False)
         # A MidSide with no source: one block of zeros per pull, which the
         # shifter and the voices prime from (`_wire`).
-        self._hush = self._own(audioroute.MidSide(
+        self._hush = self._own(audioutility.MidSide(
             width=1.0, sample_rate=rate, channel_count=channels),
             reset=False)
-        self._in = self._own(audioroute.Port(self._hush), reset=False)
+        self._in = self._own(audioutility.Port(self._hush), reset=False)
         # A Splitter's ring cannot be rewound; its taps are read in step,
         # 256 frames a pull each, so it holds nothing between pulls.
-        self._split = self._own(audioroute.Splitter(self._in, taps=2),
+        self._split = self._own(audioutility.Splitter(self._in, taps=2),
                                 reset=False)
         self._shift = self._own(audiodelays.PitchShift(
             semitones=step_centre_semitones(STEPS), mix=1.0,
@@ -290,16 +290,16 @@ class PitchShifter(_component.Component):
         # The fade's voice plays the tap through a port, so `_shut` can
         # point it at silence and pull the fade alone without reading the
         # Splitter out of step.
-        self._fade_in = self._own(audioroute.Port(self._split.tap(1)),
+        self._fade_in = self._own(audioutility.Port(self._split.tap(1)),
                                   reset=False)
         self._fade.voice[0].play(self._fade_in)
         self._shift.play(self._fade)
-        self._line = self._own(audioecho.FeedbackDelay(
+        self._line = self._own(audiospace.FeedbackDelay(
             sample_rate=rate, channel_count=channels, max_delay_ms=LINE_MS,
             delay_frames=1, feedback=0.0, mix=2.0, damping_hz=0.0,
             cut_hz=0.0), reset=self._clear_line)
         self._line.play(self._shift)
-        self._loop = self._own(audioecho.FeedbackDelay(
+        self._loop = self._own(audiospace.FeedbackDelay(
             sample_rate=rate, channel_count=channels, max_delay_ms=LOOP_MS,
             delay_frames=self._loop_frames(), feedback=0.0, mix=0.0,
             damping_hz=0.0, cut_hz=0.0,
@@ -319,7 +319,7 @@ class PitchShifter(_component.Component):
         # nothing. A host's reset of the output would otherwise reach the
         # Mixer, and CircuitPython's own Mixer handles that differently from
         # audiodsp's.
-        self._tail = self._own(audioroute.MidSide(
+        self._tail = self._own(audioutility.MidSide(
             self._mixer, width=1.0, sample_rate=rate,
             channel_count=channels), reset=False)
         self._silence = audiocore.RawSample(

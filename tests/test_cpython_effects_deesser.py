@@ -553,7 +553,7 @@ class Tier1(unittest.TestCase):
 
     def test_tail_reaches_exact_zero(self):
         """TAIL. Burst then silence: the crossover's state has to reach
-        exact zero, which is what `audiobiquad` exists for.
+        exact zero, which is what `audiotone.Biquad` provides.
 
         Full `burst_silence` (3.2 s): this row *is* the tail.
         """
@@ -621,7 +621,7 @@ class Tier1(unittest.TestCase):
         left to itself the deinit leg would hold an empty list and pass
         vacuously - the shape of failure called
         absence-reading-as-agreement. The list handed over is the class's
-        own `_nodes`, minus the three `audioroute.Splitter`s, which have no
+        own `_nodes`, minus the three `audioutility.Splitter`s, which have no
         `deinit` on any target and so can never be shown deinitialised.
 
         One rate, both channel counts. The source is `STATE_FRAMES` of
@@ -1103,7 +1103,7 @@ class Tier2(unittest.TestCase):
         """D4, disconfirmed on shape and measured on rate.
 
         The trait asks for a straight line in dB at 925 dB/sec.
-        `audiodynamics` releases with a one-pole in linear gain, which is a
+        `audiotone.Dynamics` releases with a one-pole in linear gain, which is a
         curve in dB at every coefficient - so the *rate* can be tuned to the
         902's and the *shape* cannot. Both halves are read here, and the
         test holds the class to the shape it has, so the day N-DEESS-2 lands
@@ -1772,7 +1772,7 @@ class TheClaims(unittest.TestCase):
     """The docstring's claims that no older test holds on its own."""
 
     def test_construction_needs_its_three_modules(self):
-        for name in ("audiobiquad", "audiodynamics", "audioroute"):
+        for name in ("audiotone", "audioutility"):
             with self.subTest(module=name):
                 saved = sys.modules[name]
                 sys.modules[name] = None
@@ -1830,7 +1830,7 @@ CLAIMS = (
     ("The tail reaches exact zero within 256 samples.",
      ("Tier1.test_tail_reaches_exact_zero",
       "Tier1.test_tail_in_hf_only_mode_is_the_crossover")),
-    ("It needs `audiobiquad`, `audiodynamics` and `audioroute`, so a stock "
+    ("It needs `audiotone` and `audioutility`, so a stock "
      "CircuitPython board can't run it.",
      ("TheClaims.test_construction_needs_its_three_modules",)),
 )

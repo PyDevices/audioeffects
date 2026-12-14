@@ -552,7 +552,7 @@ def t2_default(cls):
 def reference(x, rate, T, f, damping=0.0, cut=0.0):
     """A plain one-channel `FeedbackDelay(cross_feed=0, input_pan=0)` at
     whole-frame T and f, Mix 2."""
-    node = pp.audioecho.FeedbackDelay(
+    node = pp.audiospace.FeedbackDelay(
         sample_rate=rate, channel_count=1, max_delay_ms=1001.0,
         delay_ms=T * 1000.0 / rate, feedback=f, mix=2.0,
         damping_hz=damping, cut_hz=cut, cross_feed=0.0, input_pan=0.0)
@@ -787,11 +787,11 @@ def law_cents(start_ms, target_ms):
 
 
 class NodeSpy:
-    """While active, every `audioecho.FeedbackDelay.set` call records its
+    """While active, every `audiospace.FeedbackDelay.set` call records its
     options on the node as `_handed` (the latest value of each)."""
 
     def __enter__(self):
-        node_class = pp.audioecho.FeedbackDelay
+        node_class = pp.audiospace.FeedbackDelay
         original = node_class.set
         self._restore = (node_class, original)
 
@@ -907,7 +907,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(cls.CAPABILITIES, ("tempo_sync",))
         self.assertEqual(cls.LATENCY_SAMPLES, 0)
         self.assertEqual(cls.TIER, _component.AUDIODSP)
-        self.assertEqual(cls.REQUIRES, ("audioecho",))
+        self.assertEqual(cls.REQUIRES, ("audiospace",))
         effect = cls(silence_src(512), sample_rate=RATE)
         self.assertEqual(effect.latency_samples, 0)
         self.assertEqual(effect.capabilities, ("tempo_sync",))
@@ -2472,19 +2472,19 @@ class TrialClaims(unittest.TestCase):
             self.assertAlmostEqual(effect.get_macro(index), midi, delta=0.6)
 
     def test_construction_needs_audioecho(self):
-        saved = sys.modules.get("audioecho", False)
-        saved_attr = pp.audioecho
-        sys.modules["audioecho"] = None
-        pp.audioecho = None
+        saved = sys.modules.get("audiospace", False)
+        saved_attr = pp.audiospace
+        sys.modules["audiospace"] = None
+        pp.audiospace = None
         try:
             with self.assertRaises(ImportError):
                 PingPongDelay(silence_src(512), sample_rate=RATE)
         finally:
-            pp.audioecho = saved_attr
+            pp.audiospace = saved_attr
             if saved is False:
-                del sys.modules["audioecho"]
+                del sys.modules["audiospace"]
             else:
-                sys.modules["audioecho"] = saved
+                sys.modules["audiospace"] = saved
 
 
 class TheCeiling(unittest.TestCase):
@@ -2616,7 +2616,7 @@ CLAIMS = (
     ("`reset()` empties the line and returns to patch 0.",
      ("Tier1Fast.test_reset_silences_a_full_line",
       "TrialClaims.test_reset_returns_to_patch_0")),
-    ("The class needs audiodsp's `audioecho`, and on a board without it "
+    ("The class needs audiodsp's `audiospace`, and on a board without it "
      "construction raises `ImportError`.",
      ("TrialClaims.test_construction_needs_audioecho",)),
     ("The player's text is the class docstring, and every sentence in it "

@@ -848,7 +848,7 @@ class TestExciter(unittest.TestCase):
         with open(rebuilt.__file__, encoding="utf-8") as handle:
             text = handle.read()
         self.assertNotIn("audiofilters.Distortion", text)
-        self.assertIn("audioshaper.Waveshaper", text)
+        self.assertIn("audiotone.Waveshaper", text)
 
     def test_capabilities_and_tail_match_what_was_built(self):
         effect = build(probe=probes.silence(256, 2), frames=256)
@@ -1364,7 +1364,7 @@ class TheClassHandsBackThePalettesOwnBlock(unittest.TestCase):
     `Mixer._render_size` is `buffer_size // 2 // 4 * 4` BYTES, so the 1024
     this class shipped rendered **128 stereo frames** and everything behind
     it was pulled twice per 256-frame block — including, on `transient`, an
-    `audiodynamics.Dynamics` whose own output block is 256 frames by
+    `audiotone.Dynamics` whose own output block is 256 frames by
     construction (`audiodsp_dynamics.h:56`). The board's rows show it: adding
     that node cost the class 0.537 ms on the P4 and 1.234 on the S3 where
     the palette prices it 0.495 / 0.985 (audiocomponents#72, fifth round).
@@ -1496,8 +1496,7 @@ class ThePlayersText(unittest.TestCase):
                                                     delayed=True))
 
     def test_construction_needs_its_four_modules(self):
-        self.assertEqual(Exciter.REQUIRES, ("audioshaper", "audiobiquad",
-                                            "audioroute", "audiodynamics"))
+        self.assertEqual(Exciter.REQUIRES, ("audiotone", "audioutility"))
         self.assertEqual(kit_player.missing_module_problems(Exciter, RATE),
                          [])
 

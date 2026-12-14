@@ -29,8 +29,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from array import array                                        # noqa: E402
 
-import audiobiquad                                              # noqa: E402
 import audiocore                                                # noqa: E402
+import audiotone                                              # noqa: E402
 from audioeffects import multibandcompressor           # noqa: E402
 #: The subject is named directly. `MultibandCompressor` has come home to
 #: `audioeffects/multibandcompressor.py`; `rebuilt.ADOPTED` no longer lists
@@ -170,7 +170,7 @@ class LinkwitzRiley2(CLASS):
         full = CLASS._band_modes(self, band)
         if len(full) == 2:
             return full[:1]
-        return (audiobiquad.HIGH_PASS, audiobiquad.LOW_PASS)
+        return (audiotone.HIGH_PASS, audiotone.LOW_PASS)
 
 
 class NoRatioClamp(CLASS):
@@ -228,15 +228,15 @@ class PortedBiquads(CLASS):
 
     Not a subclass trick -- it is the topology the dossier's section 4
     mapped before App. P re-read the palette, and it is here so the reason
-    for `audiobiquad` is a measurement in the suite rather than a sentence
+    for `audiotone.Biquad` is a measurement in the suite rather than a sentence
     in a docstring.
     """
 
     def _band_chain(self, band):
         import audiofilters
         import synthio
-        modes = {audiobiquad.LOW_PASS: synthio.FilterMode.LOW_PASS,
-                 audiobiquad.HIGH_PASS: synthio.FilterMode.HIGH_PASS}
+        modes = {audiotone.LOW_PASS: synthio.FilterMode.LOW_PASS,
+                 audiotone.HIGH_PASS: synthio.FilterMode.HIGH_PASS}
         sections = [synthio.Biquad(modes[mode], frequency=1000.0,
                                    Q=0.7071067811865475)
                     for mode in self._band_modes(band)]
@@ -551,7 +551,7 @@ class TierOne(unittest.TestCase):
 
     def test_the_ported_biquads_hold_dc_for_ever(self):
         # The planted fault for the row above, and the reason the crossover
-        # is `audiobiquad`: the same probe through the fixed-point cascade
+        # is `audiotone.Biquad`: the same probe through the fixed-point cascade
         # never arrives.
         values, held = probes.dc_step(level=0.6, hold_s=0.2, total_s=1.6)
         effect = build(PortedBiquads, probe=values, crossover_low_hz=40.0,
@@ -983,7 +983,7 @@ class TheClaims(unittest.TestCase):
 
     def test_construction_needs_its_three_modules(self):
         self.assertEqual(CLASS.REQUIRES,
-                         ("audiobiquad", "audiodynamics", "audioroute"))
+                         ("audiotone", "audioutility"))
         for name in CLASS.REQUIRES:
             with self.subTest(module=name):
                 saved = sys.modules.get(name)
@@ -1066,7 +1066,7 @@ CLAIMS = (
     ("Built with `bands=2` it was 34 % and 71 %, so on an S3 build "
      "it that way.",
      ()),
-    ("It needs `audiobiquad`, `audiodynamics` and `audioroute`, so a stock "
+    ("It needs `audiotone` and `audioutility`, so a stock "
      "CircuitPython board can't run it.",
      ("TheClaims.test_construction_needs_its_three_modules",)),
 )

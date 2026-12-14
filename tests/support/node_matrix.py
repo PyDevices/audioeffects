@@ -18,10 +18,10 @@ host's `audiocore.reset_buffer` is E2, so the two are both exercised.
 
 Which nodes, and why: Phase 6's classes (PitchShifter, Harmonizer, Octaver,
 StereoWidener, Rack, ShimmerHall, AirSpace) and their seed dossiers. The
-racks' children are the Phase 2 to 5 classes, so `audioverb.Tank`,
-`audioconvolve.Convolver` and `audioecho.FeedbackDelay`'s delay modes are
+racks' children are the Phase 2 to 5 classes, so `audiospace.Tank`,
+`audiospace.Convolver` and the delay modes of `audiospace.FeedbackDelay` are
 qualified by `tests/test_lifecycle_matrix.py` running those classes at the
-same pin; the routing every class uses (`audioroute.Port`) is under every
+same pin; the routing every class uses (`audioutility.Port`) is under every
 class's output already.
 """
 
@@ -29,12 +29,11 @@ import audiodelays
 import audiomixer
 
 try:
-    import audiobiquad
-    import audioecho
-    import audiomath
-    import audioroute
+    import audiospace
+    import audiotone
+    import audioutility
 except ImportError:                                   # pragma: no cover
-    audiobiquad = audioecho = audiomath = audioroute = None
+    audiospace = audiotone = audioutility = None
 
 from audioeffects import _component
 
@@ -141,10 +140,10 @@ class NodeGranularPitchShift(_Node):
 
 
 class NodeShimmerLoop(_Node):
-    """`audioecho.FeedbackDelay` with a pitch shift in its loop
+    """`audiospace.FeedbackDelay` with a pitch shift in its loop
     (`loop_semitones`, ShimmerHall's Rise). Mix runs to 2.0, wet alone."""
     NAME = "NodeShimmerLoop"
-    REQUIRES = ("audioecho",)
+    REQUIRES = ("audiospace",)
     MACRO_LABELS = ("Mix", "Feedback", "Semitones", "Time")
     MACRO_MODES = {0: "UNIPOLAR", 1: "UNIPOLAR", 2: "BIPOLAR",
                    3: "UNIPOLAR"}
@@ -159,7 +158,7 @@ class NodeShimmerLoop(_Node):
 
     def _build(self, mix=1.0, feedback=0.35, semitones=12.0, time_ms=55.0,
                patch=None):
-        self._node = self._register(audioecho.FeedbackDelay(
+        self._node = self._register(audiospace.FeedbackDelay(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count, max_delay_ms=120.0,
             delay_ms=time_ms, feedback=feedback, mix=mix,
@@ -175,9 +174,9 @@ class NodeShimmerLoop(_Node):
 
 
 class NodeSubOctave(_Node):
-    """`audiomath.SubOctave`: the OC-2's flip-flop divider (Octaver)."""
+    """`audioutility.SubOctave`: the OC-2's flip-flop divider (Octaver)."""
     NAME = "NodeSubOctave"
-    REQUIRES = ("audiomath",)
+    REQUIRES = ("audioutility",)
     MACRO_LABELS = ("Mix", "Order", "Threshold")
     MACRO_MODES = {0: "UNIPOLAR", 1: "TOGGLE", 2: "UNIPOLAR"}
     _MACRO_RANGES = ((0.0, 1.0), (1.0, 2.0), (0.001, 0.1, "log"))
@@ -187,7 +186,7 @@ class NodeSubOctave(_Node):
     _TAIL_S = 0.05
 
     def _build(self, mix=1.0, order=1.0, threshold=0.01, patch=None):
-        self._node = self._register(audiomath.SubOctave(
+        self._node = self._register(audioutility.SubOctave(
             order=int(order), mix=mix, threshold=threshold,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count))
@@ -206,11 +205,11 @@ class NodeSubOctave(_Node):
 
 
 class NodeSquare(_Node):
-    """`audiomath.Multiply` fed two taps of one `audioroute.Splitter`: the
+    """`audioutility.Multiply` fed two taps of one `audioutility.Splitter`: the
     frequency doubler the Octaver dossier names, and the Splitter under it.
     Mix is the Multiply's own."""
     NAME = "NodeSquare"
-    REQUIRES = ("audiomath", "audioroute")
+    REQUIRES = ("audioutility",)
     MACRO_LABELS = ("Mix",)
     MACRO_MODES = {0: "UNIPOLAR"}
     _MACRO_RANGES = ((0.0, 1.0),)
@@ -218,9 +217,9 @@ class NodeSquare(_Node):
     _TAIL_S = 0.0
 
     def _build(self, mix=1.0, patch=None):
-        split = audioroute.Splitter(self._source, taps=2)
+        split = audioutility.Splitter(self._source, taps=2)
         self._split = self._own(split, reset=False)
-        self._node = self._register(audiomath.Multiply(
+        self._node = self._register(audioutility.Multiply(
             split.tap(0), split.tap(1), mix=mix,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count))
@@ -235,10 +234,10 @@ class NodeSquare(_Node):
 
 
 class NodeMidSide(_Node):
-    """`audioroute.MidSide`: StereoWidener's matrix. Width 1 is a wire, so
+    """`audioutility.MidSide`: StereoWidener's matrix. Width 1 is a wire, so
     Mix carries the width from 1 (Mix 0) to the Target macro (Mix 1)."""
     NAME = "NodeMidSide"
-    REQUIRES = ("audioroute",)
+    REQUIRES = ("audioutility",)
     MACRO_LABELS = ("Mix", "Target")
     MACRO_MODES = {0: "UNIPOLAR", 1: "UNIPOLAR"}
     _MACRO_RANGES = ((0.0, 1.0), (0.0, 2.0))
@@ -247,7 +246,7 @@ class NodeMidSide(_Node):
     _TAIL_S = 0.0
 
     def _build(self, mix=1.0, target=2.0, patch=None):
-        self._node = self._register(audioroute.MidSide(
+        self._node = self._register(audioutility.MidSide(
             width=1.0, sample_rate=self._sample_rate,
             channel_count=self._channel_count))
         self._node.play(self._source)
@@ -260,12 +259,12 @@ class NodeMidSide(_Node):
 
 
 class NodeSplitMix(_Node):
-    """`audioroute.Splitter` into `audiomixer.Mixer`, the house fan-out
+    """`audioutility.Splitter` into `audiomixer.Mixer`, the house fan-out
     (every parallel class, Harmonizer's stack, the racks' dry). Mix moves
     the second tap's voice up and the first's down; at Mix 0 the first tap
     plays at unity, which the Rack dossier found byte-identical (A6.3)."""
     NAME = "NodeSplitMix"
-    REQUIRES = ("audioroute",)
+    REQUIRES = ("audioutility",)
     MACRO_LABELS = ("Mix", "Level")
     MACRO_MODES = {0: "UNIPOLAR", 1: "UNIPOLAR"}
     _MACRO_RANGES = ((0.0, 1.0), (0.0, 1.0))
@@ -274,7 +273,7 @@ class NodeSplitMix(_Node):
     _TAIL_S = 0.0
 
     def _build(self, mix=0.5, level=1.0, patch=None):
-        split = audioroute.Splitter(self._source, taps=2)
+        split = audioutility.Splitter(self._source, taps=2)
         self._split = self._own(split, reset=False)
         self._mixer = self._register(audiomixer.Mixer(
             voice_count=2, **self._pcm(BLOCK * self._channel_count * 2)))
@@ -290,10 +289,10 @@ class NodeSplitMix(_Node):
 
 
 class NodeBiquad(_Node):
-    """`audiobiquad.Biquad`, low-pass: the Octaver's tracking and tone
+    """`audiotone.Biquad`, low-pass: the Octaver's tracking and tone
     filters, AirSpace's top cut."""
     NAME = "NodeBiquad"
-    REQUIRES = ("audiobiquad",)
+    REQUIRES = ("audiotone",)
     MACRO_LABELS = ("Mix", "Frequency", "Q")
     MACRO_MODES = {0: "UNIPOLAR", 1: "UNIPOLAR", 2: "UNIPOLAR"}
     _MACRO_RANGES = ((0.0, 1.0), (60.0, 8000.0, "log"), (0.5, 4.0))
@@ -302,8 +301,8 @@ class NodeBiquad(_Node):
     _TAIL_S = 0.5
 
     def _build(self, mix=1.0, frequency=500.0, Q=0.7071, patch=None):
-        self._node = self._register(audiobiquad.Biquad(
-            mode=audiobiquad.LOW_PASS, frequency=frequency, Q=Q, mix=mix,
+        self._node = self._register(audiotone.Biquad(
+            mode=audiotone.LOW_PASS, frequency=frequency, Q=Q, mix=mix,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count))
         self._node.play(self._source)
@@ -418,10 +417,10 @@ class NodeFlanger(_Node):
 
 
 class NodeComparator(_Node):
-    """`audioshaper.Waveshaper` with a step curve: the Octaver's comparator
+    """`audiotone.Waveshaper` with a step curve: the Octaver's comparator
     ahead of its divider."""
     NAME = "NodeComparator"
-    REQUIRES = ("audioshaper",)
+    REQUIRES = ("audiotone",)
     MACRO_LABELS = ("Mix", "Drive")
     MACRO_MODES = {0: "UNIPOLAR", 1: "UNIPOLAR"}
     _MACRO_RANGES = ((0.0, 1.0), (1.0, 8.0))
@@ -430,10 +429,10 @@ class NodeComparator(_Node):
 
     def _build(self, mix=1.0, drive=1.0, patch=None):
         from array import array
-        import audioshaper
+        import audiotone
         half = 128
         curve = array("h", [-16000] * half + [0] + [16000] * half)
-        self._node = self._register(audioshaper.Waveshaper(
+        self._node = self._register(audiotone.Waveshaper(
             sample_rate=self._sample_rate, curve=curve, oversample=1,
             channel_count=self._channel_count, mix=mix, pre_gain=drive))
         self._node.play(self._source)
@@ -449,10 +448,10 @@ class NodeComparator(_Node):
 
 
 class NodeAllPass(_Node):
-    """`audiobiquad.AllPass`, two stages: the Octaver's signal-path phase
+    """`audiotone.AllPass`, two stages: the Octaver's signal-path phase
     match."""
     NAME = "NodeAllPass"
-    REQUIRES = ("audiobiquad",)
+    REQUIRES = ("audiotone",)
     MACRO_LABELS = ("Mix", "Frequency")
     MACRO_MODES = {0: "UNIPOLAR", 1: "UNIPOLAR"}
     _MACRO_RANGES = ((0.0, 1.0), (60.0, 4000.0, "log"))
@@ -460,7 +459,7 @@ class NodeAllPass(_Node):
     _TAIL_S = 0.1
 
     def _build(self, mix=1.0, frequency=300.0, patch=None):
-        self._node = self._register(audiobiquad.AllPass(
+        self._node = self._register(audiotone.AllPass(
             stages=2, frequency=frequency, mix=mix,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count))

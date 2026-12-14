@@ -29,7 +29,7 @@ from array import array
 
 import numpy as np
 
-import audiobiquad
+import audiotone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "support"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -269,9 +269,9 @@ class LowPassCabinet(CabinetSim):
             return
         if blend <= 0.0:
             return
-        self._push(self._shelf_a, audiobiquad.LOW_PASS, top, 0.707, 0.0,
+        self._push(self._shelf_a, audiotone.LOW_PASS, top, 0.707, 0.0,
                    blend)
-        self._push(self._shelf_b, audiobiquad.LOW_PASS, top, 0.707, 0.0,
+        self._push(self._shelf_b, audiotone.LOW_PASS, top, 0.707, 0.0,
                    blend)
 
 
@@ -297,7 +297,7 @@ class OpenBassCabinet(CabinetSim):
         for node in (self._hp_a, self._hp_b, self._hp_or_notch):
             if node is None:
                 continue
-            if node.mode == audiobiquad.HIGH_PASS:
+            if node.mode == audiotone.HIGH_PASS:
                 node.frequency = self._hz(20.0)
                 node.mix = blend
 
@@ -331,7 +331,7 @@ class FlatCharacterCabinet(CabinetSim):
         if blend <= 0.0:
             return
         if self._combo:
-            self._push(self._body, audiobiquad.PEAKING_EQ,
+            self._push(self._body, audiotone.PEAKING_EQ,
                        rebuilt.STACK_BODY_HZ, rebuilt.STACK_BODY_Q,
                        self._value(2) + rebuilt.STACK_BODY_BIAS, blend)
         elif self._hp_or_notch is not None:
@@ -353,7 +353,7 @@ class BellOnlyFlatCabinet(CabinetSim):
         blend = self._value(MIX)
         if blend <= 0.0:
             return
-        self._push(self._body, audiobiquad.PEAKING_EQ, rebuilt.STACK_BODY_HZ,
+        self._push(self._body, audiotone.PEAKING_EQ, rebuilt.STACK_BODY_HZ,
                    rebuilt.STACK_BODY_Q,
                    self._value(2) + rebuilt.STACK_BODY_BIAS, blend)
 
@@ -370,7 +370,7 @@ class NoNotchCabinet(CabinetSim):
         blend = self._value(MIX)
         if blend <= 0.0:
             return
-        self._push(self._hp_or_notch, audiobiquad.HIGH_PASS, self._value(1),
+        self._push(self._hp_or_notch, audiotone.HIGH_PASS, self._value(1),
                    rebuilt.HP_Q, 0.0, blend)
 
 
@@ -510,7 +510,7 @@ class TestCabinetSimTier1(unittest.TestCase):
                       .replace("\\", "/")
                       and "/tests/" not in stat.traceback[0].filename
                       .replace("\\", "/"))
-                     or "audiobiquad" in stat.traceback[0].filename)]
+                     or "audiotone" in stat.traceback[0].filename)]
         self.assertEqual([str(stat) for stat in mine], [],
                          "the class or its nodes allocated on a pull")
 
@@ -662,8 +662,8 @@ class TestCabinetSimTier1(unittest.TestCase):
         # Imports and construction, not the module docstring.
         body = text.split('VENDOR = "PyDevices"', 1)[1]
         self.assertNotIn("audiofilters.Distortion", body)
-        self.assertNotIn("audioshaper", body)
-        self.assertIn("audiobiquad", body)
+        self.assertNotIn("Waveshaper", body)
+        self.assertIn("audiotone.Biquad", body)
 
 
 class TestCabinetSimHeadroom(unittest.TestCase):
@@ -1524,25 +1524,25 @@ class TheClaims(unittest.TestCase):
     """The docstring's claims that no older test holds on its own."""
 
     def test_construction_needs_audiobiquad(self):
-        saved = sys.modules.get("audiobiquad")
-        sys.modules["audiobiquad"] = None
+        saved = sys.modules.get("audiotone")
+        sys.modules["audiotone"] = None
         try:
             with self.assertRaises(ImportError):
                 build(frames=256)
         finally:
-            sys.modules["audiobiquad"] = saved
+            sys.modules["audiotone"] = saved
 
     def test_an_impulse_needs_audioconvolve(self):
-        saved = sys.modules.get("audioconvolve")
-        sys.modules["audioconvolve"] = None
+        saved = sys.modules.get("audiospace")
+        sys.modules["audiospace"] = None
         try:
             with self.assertRaises(ImportError):
                 build(frames=256, impulse=array("h", [20000] + [0] * 63))
         finally:
             if saved is None:
-                del sys.modules["audioconvolve"]
+                del sys.modules["audiospace"]
             else:
-                sys.modules["audioconvolve"] = saved
+                sys.modules["audiospace"] = saved
 
 
 CLAIMS = (
@@ -1622,7 +1622,7 @@ CLAIMS = (
      ("TestCabinetSimTier1.test_the_body_bell_rings_longer_than_the_low_"
       "cut_poles",)),
     ("Pass `impulse=` some int16 frames and it convolves that instead, "
-     "which needs `audioconvolve`.",
+     "which needs `audiospace`.",
      ("TheClaims.test_an_impulse_needs_audioconvolve",
       "TheThirdFixRoundsRows.test_the_tail_declaration_covers_a_user_"
       "impulse")),
@@ -1638,7 +1638,7 @@ CLAIMS = (
     ("Alone on an ESP32-S3 the default was measured at 28 % of a "
      "block.",
      ()),
-    ("It needs `audiobiquad`, so a stock CircuitPython board can't run it.",
+    ("It needs `audiotone`, so a stock CircuitPython board can't run it.",
      ("TheClaims.test_construction_needs_audiobiquad",)),
 )
 

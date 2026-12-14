@@ -72,17 +72,17 @@ from .tapedelay import tone_excess
 import audioeffects.reverb as _reverb
 
 try:
-    import audioecho
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = None
+    audiospace = None
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:                     # pragma: no cover - a stock board
-    audiobiquad = None
+    audiotone = None
 try:
-    import audioroute
+    import audioutility
 except ImportError:                     # pragma: no cover - a stock board
-    audioroute = None
+    audioutility = None
 try:
     import audiomixer
 except ImportError:                     # pragma: no cover - a stock board
@@ -204,7 +204,7 @@ class AirSpace(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioecho", "audiobiquad", "audioroute", "audioverb")
+    REQUIRES = ("audiospace", "audiotone", "audioutility")
 
     class _Chamber(_reverb.Reverb):
         """The rack's chamber: `Reverb` whose only patch is the chamber at
@@ -309,22 +309,22 @@ class AirSpace(_component.Component):
         # byte for byte in the palette's blocks, and Mix 0 hands it out, so
         # whatever part of a source buffer it holds plays next whichever
         # way the output goes. Its reset forwards nothing.
-        self._adapter = audioroute.MidSide(
+        self._adapter = audioutility.MidSide(
             self._source, width=1.0, sample_rate=rate, channel_count=channels)
         # A MidSide with no source: a block of zeros per pull, which the
         # voices prime from when they are wired (`_wire`).
-        self._hush = audioroute.MidSide(
+        self._hush = audioutility.MidSide(
             width=1.0, sample_rate=rate, channel_count=channels)
-        self._in = audioroute.Port(self._hush)
-        self._split = audioroute.Splitter(self._in, taps=2)
-        self._fd = audioecho.FeedbackDelay(
+        self._in = audioutility.Port(self._hush)
+        self._split = audioutility.Splitter(self._in, taps=2)
+        self._fd = audiospace.FeedbackDelay(
             sample_rate=rate, channel_count=channels, max_delay_ms=LINE_MS,
             delay_frames=whole_frames(DEFAULTS[TIME_I], rate),
             feedback=0.0, mix=2.0, damping_hz=0.0, cut_hz=0.0,
             loop_drive=0.0, delay_slew=0.0)
         self._fd.play(self._split.tap(1))
-        self._lp = audiobiquad.Biquad(
-            mode=audiobiquad.LOW_PASS, frequency=self._hz(DEFAULTS[TOP_CUT_I]),
+        self._lp = audiotone.Biquad(
+            mode=audiotone.LOW_PASS, frequency=self._hz(DEFAULTS[TOP_CUT_I]),
             sample_rate=rate, channel_count=channels)
         self._lp.play(self._fd)
         self._chamber = self._Chamber(self._lp, **_chamber_options())
@@ -340,7 +340,7 @@ class AirSpace(_component.Component):
         # voice's `play()` does one) would otherwise reach the Mixer, and
         # CircuitPython's own Mixer drops frames there that audiodsp's
         # keeps.
-        self._tail = audioroute.MidSide(
+        self._tail = audioutility.MidSide(
             self._mixer, width=1.0, sample_rate=rate, channel_count=channels)
         #: Where `audiocore.get_buffer` is compiled out, the one-voice
         #: mixer `_pull` primes from `_tail`; built the first time it is

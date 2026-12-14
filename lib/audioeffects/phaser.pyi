@@ -47,8 +47,8 @@ class Phaser(_component.Component):
     class reports the worst case, 552960 samples, for stages at their
     sharpest.
 
-    **On a board.** The class needs audiodsp's `audiobiquad` and
-    `audioshaper`, and on a board without them construction raises
+    **On a board.** The class needs audiodsp's `audiotone`, and on a
+    board without it construction raises
     `ImportError`.
     """
 

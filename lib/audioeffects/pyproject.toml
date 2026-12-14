@@ -24,7 +24,7 @@ classifiers = [
 # The audiodsp floor is the newest audiodsp RELEASE that carries the commit
 # AUDIODSP_PIN (repo root) names. It is not the pin: the pin is the exact
 # commit the gates run against, and may sit ahead of any release.
-dependencies = ["omnipython-audiodsp>=0.6.11"]
+dependencies = ["omnipython-audiodsp>=0.6.21rc2"]
 
 [project.urls]
 Repository = "https://github.com/PyDevices/audioeffects"

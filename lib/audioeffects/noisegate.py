@@ -14,7 +14,7 @@ test file ties its claim sentences to tests.
 # the noise floor's coming and going more obvious than the noise ever was,
 # so a 15 dB Range is often the better setting than -80.
 #
-# Portability tier: audiodsp. Built on `audiodynamics.Dynamics`, which is
+# Portability tier: audiodsp. Built on `audiotone.Dynamics`, which is
 # audiodsp's own module and not a CircuitPython port. The default build is
 # one node: a per-sample peak detector, two key filters, a four-stage
 # envelope and a VCA, all in C, with Python computing coefficients only at
@@ -47,17 +47,13 @@ VENDOR = "PyDevices"
 from . import _component
 
 try:
-    import audiodynamics
+    import audiotone
 except ImportError:      # a stock CircuitPython board, or an old audiodsp
-    audiodynamics = None
+    audiotone = None
 try:
-    import audioroute
+    import audioutility
 except ImportError:
-    audioroute = None
-try:
-    import audiomath
-except ImportError:
-    audiomath = None
+    audioutility = None
 
 import array
 
@@ -142,8 +138,8 @@ class NoiseGate(_component.Component):
     are higher. A square of the same peak as a sine opens it about 0.63 dB
     higher than the sine, because the key band rings on the square's edges.
 
-    **On a board.** The class needs audiodsp's `audiodynamics`,
-    `audioroute` and `audiomath`, and on a board without any of them
+    **On a board.** The class needs audiodsp's `audiotone` and
+    `audioutility`, and on a board without either of them
     construction raises `ImportError`.
     """
 
@@ -153,10 +149,10 @@ class NoiseGate(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    #: `audiodynamics` first, because that is the one the default build
+    #: `audiotone` first, because that is the one the default build
     #: needs and the one a stock board's ImportError should name.
-    #: `audioroute` and `audiomath` are built only by `duck=True`.
-    REQUIRES = ("audiodynamics", "audioroute", "audiomath")
+    #: `duck=True` also builds a `Splitter` and `Multiply` from `audioutility`.
+    REQUIRES = ("audiotone", "audioutility")
 
     #: The DS201 has no tempo control and neither has this: nothing here
     #: reads `self._transport()` (dossier D10).
@@ -231,7 +227,7 @@ class NoiseGate(_component.Component):
             # (audiodsp#58) and `getattr` skips the call on an audiodsp that
             # has none.
             self._split = self._own(
-                audioroute.Splitter(source=self._source, taps=2),
+                audioutility.Splitter(source=self._source, taps=2),
                 reset=False)
             gate_input = self._own(self._split.tap(0))
             dry = self._own(self._split.tap(1))
@@ -240,8 +236,8 @@ class NoiseGate(_component.Component):
             gate_input = self._source
             dry = None
 
-        self._dyn = self._own(audiodynamics.Dynamics(
-            audiodynamics.DYN_GATE,
+        self._dyn = self._own(audiotone.Dynamics(
+            audiotone.DYN_GATE,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             threshold_db=threshold_db,
@@ -266,7 +262,7 @@ class NoiseGate(_component.Component):
                 array.array("h", [INVERTING_LEVEL] * self._channel_count),
                 sample_rate=self._sample_rate,
                 channel_count=self._channel_count))
-            self._invert = self._own(audiomath.Multiply(
+            self._invert = self._own(audioutility.Multiply(
                 mix=1.0, sample_rate=self._sample_rate,
                 channel_count=self._channel_count))
             self._invert.play(self._dyn)

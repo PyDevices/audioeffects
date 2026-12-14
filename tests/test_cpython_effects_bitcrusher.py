@@ -91,7 +91,7 @@ class SkewedHold(Bitcrusher):
     """T4's and T5's fault: the hold runs at two fifths of the rate it
     reports.
 
-    Same kind -- it is still one `audioshaper.SampleHold` doing a
+    Same kind -- it is still one `audiotone.SampleHold` doing a
     zero-order hold on an exact integer ratio, so this is not a filter
     wearing a disguise. What it breaks is the one thing both rows are
     about: the hold rate the class says it has. T4's sinc tilt is computed
@@ -1337,8 +1337,8 @@ CLAIMS = (
      "dB, at Mix 1 and at a blend.",
      ("TheOutputTrim.test_output_moves_the_level_at_mix_one",
       "TheOutputTrim.test_output_moves_the_level_at_a_blend")),
-    ("It needs `audioshaper`, `audiobiquad`, `audioroute` and "
-     "`audiodynamics`, so a stock CircuitPython board can't run it.",
+    ("It needs `audiotone` and `audioutility`, so a stock "
+     "CircuitPython board can't run it.",
      ("TheClaims.test_construction_needs_its_four_modules",)),
 )
 

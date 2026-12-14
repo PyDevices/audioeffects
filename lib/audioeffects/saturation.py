@@ -96,8 +96,8 @@ test file ties its claim sentences to tests.
 # an ordinary patch change on the same material) — a setup choice, not a
 # knob to ride.
 #
-# Portability tier: audiodsp (`REQUIRES = ("audioshaper", "audiobiquad",
-# "audioroute", "audioecho")`). On a stock CircuitPython board this module
+# Portability tier: audiodsp (`REQUIRES = ("audiotone", "audioutility",
+# "audiospace")`). On a stock CircuitPython board this module
 # imports and construction raises `ImportError`.
 #
 # The rate picks the oversampling factor, on the measurement in
@@ -227,21 +227,17 @@ VENDOR = "PyDevices"
 from array import array
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:                     # pragma: no cover - a stock board
-    audiobiquad = None
+    audiotone = None
 try:
-    import audioshaper
+    import audioutility
 except ImportError:
-    audioshaper = None
+    audioutility = None
 try:
-    import audioroute
+    import audiospace
 except ImportError:
-    audioroute = None
-try:
-    import audioecho
-except ImportError:
-    audioecho = None
+    audiospace = None
 
 import audiocore
 import audiomixer
@@ -485,7 +481,7 @@ LEAN_PATCH = 8
 #: cheapest factor that is not x1 (which is 4.3 dB worse there, and
 #: 4.078 dB worse at the default).
 OVERSAMPLE_RATE_HZ = 32000.0
-#: `audioshaper.Waveshaper` clamps its own output at int16 (`to_s16`), so a
+#: `audiotone.Waveshaper` clamps its own output at int16 (`to_s16`), so a
 #: `post_gain` that asks the node for more than full scale hard-clips at the
 #: BASE rate, downstream of the decimator, where no oversampling factor can
 #: reach it — Distortion's audiodsp#99, re-measured on this curve. The tube
@@ -598,7 +594,7 @@ _RANGES = (
 )
 
 _GROUP_DELAY_SAMPLES = {1: 0.0, 2: 2.2, 4: 3.3, 8: 3.9}
-#: `console`'s two `audioecho.FeedbackDelay` sections, one sample of pure
+#: `console`'s two `audiospace.FeedbackDelay` sections, one sample of pure
 #: delay each. **It is 2 and not the 9.5 a sub-sample CLICK reads**, and
 #: the difference is worth the sentence: the 5 Hz damping and cut filters
 #: inside those sections have group delay, and `kit.click`'s own docstring
@@ -742,7 +738,7 @@ class Saturation(_component.Component):
     runs one oversampling factor lower and was measured at 40 %, so play it
     when you stack effects.
 
-    It needs `audioshaper`, `audiobiquad`, `audioroute` and `audioecho`, so
+    It needs `audiotone`, `audioutility` and `audiospace`, so
     a stock CircuitPython board can't run it.
     """
 
@@ -756,7 +752,7 @@ class Saturation(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioshaper", "audiobiquad", "audioroute", "audioecho")
+    REQUIRES = ("audiotone", "audioutility", "audiospace")
 
     CAPABILITIES = ()
     #: The shipped x4 group delay, 3.3 samples. The instance property is the
@@ -839,7 +835,7 @@ class Saturation(_component.Component):
         self._latency = self._wet_delay if mix > 0.0 else 0
 
         self._split = self._own(
-            audioroute.Splitter(source=self._source, taps=2), reset=False)
+            audioutility.Splitter(source=self._source, taps=2), reset=False)
         dry = self._own(self._split.tap(0), reset=False)
         wet_in = self._own(self._split.tap(1), reset=False)
 
@@ -865,14 +861,14 @@ class Saturation(_component.Component):
         sample_ms = 1000.0 / float(rate)
 
         if character == "console":
-            self._flux_lp = self._own(audioecho.FeedbackDelay(
+            self._flux_lp = self._own(audiospace.FeedbackDelay(
                 sample_rate=rate, channel_count=channels, max_delay_ms=5.0,
                 delay_ms=sample_ms, feedback=0.0, mix=2.0,
                 damping_hz=FLUX_HZ, cut_hz=0.0), reset=True)
             self._flux_lp.play(head)
             head = self._flux_lp
 
-        self._shaper = self._own(audioshaper.Waveshaper(
+        self._shaper = self._own(audiotone.Waveshaper(
             sample_rate=rate, channel_count=channels,
             curve=self._table, oversample=oversample,
             pre_gain=1.0, post_gain=1.0, mix=1.0, bias=0.0,
@@ -893,7 +889,7 @@ class Saturation(_component.Component):
         # pulls costs nothing per block.
         self._lean = None
         if self._lean_oversample < oversample:
-            self._lean = self._own(audioshaper.Waveshaper(
+            self._lean = self._own(audiotone.Waveshaper(
                 sample_rate=rate, channel_count=channels,
                 curve=self._table, oversample=self._lean_oversample,
                 pre_gain=1.0, post_gain=1.0, mix=1.0, bias=0.0,
@@ -902,7 +898,7 @@ class Saturation(_component.Component):
         head = self._shaper
 
         if character == "console":
-            self._flux_hp = self._own(audioecho.FeedbackDelay(
+            self._flux_hp = self._own(audiospace.FeedbackDelay(
                 sample_rate=rate, channel_count=channels, max_delay_ms=5.0,
                 delay_ms=sample_ms, feedback=0.0, mix=2.0,
                 damping_hz=0.0, cut_hz=FLUX_HZ), reset=True)
@@ -919,28 +915,28 @@ class Saturation(_component.Component):
             # gets one too, at the cost of a third biquad. The stage is now
             # direct-coupled at the input: DC on the source shifts the
             # operating point, as it would in a directly coupled stage.
-            self._couple = self._own(audiobiquad.Biquad(
-                mode=audiobiquad.HIGH_PASS, frequency=self._hz(PLATE_HZ),
+            self._couple = self._own(audiotone.Biquad(
+                mode=audiotone.HIGH_PASS, frequency=self._hz(PLATE_HZ),
                 Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
             self._after = self._couple
             head = self._couple
 
         if character == "tape":
-            self._loss = self._own(audiobiquad.Biquad(
-                mode=audiobiquad.LOW_PASS, frequency=self._hz(LOSS_HZ_AT_15),
+            self._loss = self._own(audiotone.Biquad(
+                mode=audiotone.LOW_PASS, frequency=self._hz(LOSS_HZ_AT_15),
                 Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
             self._loss.play(head)
             head = self._loss
 
-        self._tilt = self._own(audiobiquad.Biquad(
-            mode=audiobiquad.HIGH_SHELF, frequency=self._hz(TILT_HZ),
+        self._tilt = self._own(audiotone.Biquad(
+            mode=audiotone.HIGH_SHELF, frequency=self._hz(TILT_HZ),
             Q=BUTTER_Q, gain_db=0.0, sample_rate=rate,
             channel_count=channels))
         self._tilt.play(head)
         # The makeup stage. It carries whatever the node gave up at
         # `NODE_CEILING`, which a mixer voice cannot.
-        self._makeup_shelf = self._own(audiobiquad.Biquad(
-            mode=audiobiquad.HIGH_SHELF,
+        self._makeup_shelf = self._own(audiotone.Biquad(
+            mode=audiotone.HIGH_SHELF,
             frequency=self._hz(MAKEUP_SHELF_HZ),
             Q=BUTTER_Q, gain_db=0.0, sample_rate=rate,
             channel_count=channels))

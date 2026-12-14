@@ -10,7 +10,7 @@ kit's plant-validity check runs them on MicroPython and CircuitPython too
 module imports them from here and lists them in its own `KIT_PLANTS`.
 """
 
-import audiobiquad
+import audiotone
 
 import audioeffects
 from audioeffects import airspace as space
@@ -28,8 +28,8 @@ class SendFirst(AirSpace):
     def _build(self, *args, **options):
         self._pre = None
         AirSpace._build(self, *args, **options)
-        self._pre = audiobiquad.Biquad(
-            mode=audiobiquad.LOW_PASS,
+        self._pre = audiotone.Biquad(
+            mode=audiotone.LOW_PASS,
             frequency=self._hz(self._value(space.TOP_CUT_I)),
             sample_rate=self._sample_rate, channel_count=self._channel_count)
         self._pre.play(self._source)
@@ -53,8 +53,8 @@ class LoopOnSend(AirSpace):
         self._loop_lp = None
         self._loop_hz = space.DEFAULTS[space.LOOP_TOP_I]
         AirSpace._build(self, *args, **options)
-        self._loop_lp = audiobiquad.Biquad(
-            mode=audiobiquad.LOW_PASS, frequency=self._loop_hz,
+        self._loop_lp = audiotone.Biquad(
+            mode=audiotone.LOW_PASS, frequency=self._loop_hz,
             sample_rate=self._sample_rate, channel_count=self._channel_count)
         self._loop_lp.play(self._fd)
         self._lp.play(self._loop_lp)

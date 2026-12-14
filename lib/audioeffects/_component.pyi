@@ -52,7 +52,7 @@ def synced_beat(state: Sequence[object], last: tuple[float, float] = ...) -> tup
     whatever the host gets wrong."""
 
 def biquad_ring(node: object) -> int | None:
-    """Frames an `audiobiquad.Biquad` rings for after its input stops, as an upper bound."""
+    """Frames an `audiotone.Biquad` rings for after its input stops, as an upper bound."""
 
 def cascade_ring(nodes: Iterable[object]) -> int | None:
     """`biquad_ring` summed over a cascade, or None if any section has a pole on or outside

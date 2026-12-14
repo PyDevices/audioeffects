@@ -222,7 +222,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(cls.LATENCY_SAMPLES, 0)
         self.assertEqual(cls.TAIL_SAMPLES, 0)
         self.assertEqual(cls.TIER, _component.AUDIODSP)
-        self.assertEqual(cls.REQUIRES, ("audiomath",))
+        self.assertEqual(cls.REQUIRES, ("audioutility",))
         effect = build()
         self.assertEqual(effect.latency_samples, 0)
         self.assertEqual(effect.patch_index, 0)
@@ -675,16 +675,16 @@ class TheClaims(unittest.TestCase):
             True, 0.0, 120.0, 4, 4))._applied[1], 5.0)
 
     def test_construction_needs_audiomath(self):
-        saved = sys.modules.get("audiomath", False)
-        sys.modules["audiomath"] = None
+        saved = sys.modules.get("audioutility", False)
+        sys.modules["audioutility"] = None
         try:
             with self.assertRaises(ImportError):
                 build()
         finally:
             if saved is False:
-                del sys.modules["audiomath"]
+                del sys.modules["audioutility"]
             else:
-                sys.modules["audiomath"] = saved
+                sys.modules["audioutility"] = saved
 
 
 CLAIMS = (
@@ -756,7 +756,7 @@ CLAIMS = (
     ("Latency and tail are zero at every setting.",
      ("Tier1Fast.test_click_latency_zero",
       "TheSurface.test_macros_patches_tier_latency")),
-    ("The class needs audiodsp's `audiomath`, and on a board without it "
+    ("The class needs audiodsp's `audioutility`, and on a board without it "
      "construction raises `ImportError`.",
      ("TheClaims.test_construction_needs_audiomath",)),
     ("Silence in is silence out.", ("Tier1Fast.test_silence_in_silence_out",)),

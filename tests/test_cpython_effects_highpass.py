@@ -141,7 +141,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(cls.CAPABILITIES, ())
         self.assertEqual(cls.LATENCY_SAMPLES, 0)
         self.assertEqual(cls.TIER, _component.AUDIODSP)
-        self.assertEqual(cls.REQUIRES, ("audiobiquad",))
+        self.assertEqual(cls.REQUIRES, ("audiotone",))
 
     def test_patch_zero_is_the_constructors_own_defaults(self):
         # Within one step of the 0-127 grid: Q 0.7071 lands on 13/127.
@@ -234,7 +234,7 @@ class TheZeroAtDCIsExact(unittest.TestCase):
         built = highpass.HighPass(source(), frequency=30.0, trim_db=6.0)
         self.assertLess(dc_gain(built), 1e-12)
         shelf = built._trim
-        shelf.mode = 5                       # audiobiquad.LOW_SHELF
+        shelf.mode = 5                       # audiotone.LOW_SHELF
         b0, b1, b2, a1, a2 = shelf.coefficients
         self.assertGreater(abs((b0 + b1 + b2) / (1.0 + a1 + a2)), 1.5)
 
@@ -637,7 +637,7 @@ class ThePlayersText(unittest.TestCase):
             highpass.HighPass, SAMPLE_RATE, delayed=True))
 
     def test_construction_needs_audiobiquad(self):
-        self.assertEqual(highpass.HighPass.REQUIRES, ("audiobiquad",))
+        self.assertEqual(highpass.HighPass.REQUIRES, ("audiotone",))
         self.assertEqual(kit_player.missing_module_problems(
             highpass.HighPass, SAMPLE_RATE), [])
 

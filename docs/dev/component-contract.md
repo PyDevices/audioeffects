@@ -49,7 +49,7 @@ audio side of a MIDI controller.
 
 ## The output port, for a class author
 
-Underneath, an effect ends in an `audioroute.Port`, a zero-copy pass-through
+Underneath, an effect ends in an `audioutility.Port`, a zero-copy pass-through
 whose `play()` re-points it, and `Component._output` is a property that builds
 one on the first assignment and re-points it on every one after
 ([`lib/audioeffects/_component.py`](../../lib/audioeffects/_component.py)). A
@@ -74,8 +74,8 @@ because nothing re-points it, not because anything guarantees it. A rack's
 output is its last child's, which is already a stable one, and an empty rack
 is a wire, so its output is the source it was handed.
 
-Where `audioroute` is missing, `_component.PORT` is `None`. `TIER` and
-`REQUIRES` do not change for this: a class does not *need* `audioroute`, it
+Where `audioutility` is missing, `_component.PORT` is `None`. `TIER` and
+`REQUIRES` do not change for this: a class does not *need* `audioutility`, it
 degrades.
 
 ## Real-time rules

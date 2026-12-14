@@ -56,8 +56,8 @@ class Exciter(_component.Component):
     shipped patch or with Harmonics and Mix at the top; at -2 dBFS it can.
     No shipped patch leaves a DC offset on its output while it plays.
 
-    **On a board.** The class needs audiodsp's `audioshaper`, `audiobiquad`,
-    `audioroute` and `audiodynamics`, and on a board without them
+    **On a board.** The class needs audiodsp's `audiotone` and
+    `audioutility`, and on a board without them
     construction raises `ImportError`.
     """
 

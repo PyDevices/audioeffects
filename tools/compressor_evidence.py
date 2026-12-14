@@ -77,7 +77,7 @@ def sample(values, rate=RATE, channels=CHANNELS, block=BLOCK,
     every probe it renders.
 
     The adapter is not decoration. `audiocore.RawSample.get_buffer` hands
-    back its **whole** buffer in one call, and an `audioroute.Splitter` at
+    back its **whole** buffer in one call, and an `audioutility.Splitter` at
     the head of a graph writes whatever it is handed into an 8192-frame ring
     (`audiodsp/src/shared/audiodsp_splitter.h:20`). A probe longer than the
     ring therefore overruns it at construction and the class renders from
@@ -114,7 +114,7 @@ def int16(data):
 
 def pcm(node, frames, channels=CHANNELS):
     # No `reset_buffer` here, deliberately. On a graph whose head is an
-    # `audioroute.Splitter` a reset does not rewind the probe: the Splitter
+    # `audioutility.Splitter` a reset does not rewind the probe: the Splitter
     # exposes no reset, a tap's is a documented no-op, and the mixer voices'
     # re-fetch advances the source by the ring's fill instead - measured at
     # 12064 frames, 251 ms at 48 kHz. A freshly built graph delivers from
@@ -160,7 +160,7 @@ def dry_pcm(values, rate=RATE, channels=CHANNELS, frames=None, **options):
     """The class's own dry path - `Mix` at 0, which renders byte-identical
     to the source (WIRE). It has to go through the class rather than come
     straight off the probe, because building the graph pulls a block through
-    it and the `audioroute.Splitter` at the head cannot be rewound: it
+    it and the `audioutility.Splitter` at the head cannot be rewound: it
     exposes no `reset`, and a tap's is deliberately a no-op
     (`audiodsp/src/audioroute/SplitterTap.c:47-55`). Both sides of every
     measurement therefore start at the same frame of the probe."""
@@ -971,7 +971,7 @@ def case_faults():
 
 
 class _Spy(object):
-    """A recording wrapper around a write-only `audiodynamics.Dynamics`.
+    """A recording wrapper around a write-only `audiotone.Dynamics`.
 
     The node's Python surface is `set()` and nothing else - `threshold_db`,
     `ratio` and `release_ms` cannot be read back off it (measured: the

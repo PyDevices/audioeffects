@@ -8,8 +8,7 @@ Roadmap section 3 gives every class one of two tiers:
 
 **stock** -- built from CircuitPython-ported nodes only, so it runs on a
 stock CircuitPython board. **audiodsp** -- needs at least one audiodsp-own
-node (`audioecho`, `audiodynamics`, `audiomath`, `audioroute`,
-`audioconvolve`, or one of the modules D1 added), so it runs on
+node (`audiospace`, `audiotone` or `audioutility`), so it runs on
 MicroPython, CPython and the patched CircuitPython build, and on a stock
 board imports cleanly and raises a clear `ImportError` at construction while
 the other classes in its module stay importable.
@@ -177,8 +176,8 @@ class PortabilityTierTests(unittest.TestCase):
             PATCHES = {0: ("Default", ())}
 
             def _build(self):
-                import audioecho
-                node = self._own(audioecho.FeedbackDelay(
+                import audiospace
+                node = self._own(audiospace.FeedbackDelay(
                     sample_rate=self._sample_rate,
                     channel_count=self._channel_count,
                     max_delay_ms=50.0))
@@ -194,8 +193,8 @@ class PortabilityTierTests(unittest.TestCase):
     def test_blocking_is_undone(self):
         with BlockedModules():
             pass
-        import audioecho
-        self.assertIsNotNone(audioecho)
+        import audiospace
+        self.assertIsNotNone(audiospace)
 
 
 if __name__ == "__main__":

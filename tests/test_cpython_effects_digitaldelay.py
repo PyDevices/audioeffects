@@ -74,7 +74,7 @@ asserts the claims no earlier test did: Glide 0's click beside the default
 Glide's bend, a Mix jump that steps beside the same move in small steps,
 the tail that waits for its source, Mix 2 as the repeats alone, `None`
 with Repeat Cut in, patch 5's corners and the `ImportError` without
-`audioecho`. The lifecycle matrix's red cells for the class are declared
+`audiospace`. The lifecycle matrix's red cells for the class are declared
 as the two family limits (audiocomponents#117, audiodsp#180).
 """
 
@@ -1272,7 +1272,7 @@ def t5_out_identical(cls, rate=RATE, channels=2):
     out = pull(effect, frames, channels)
     # The reference takes the class's whole-frame Time (12.5 ms is 551.25
     # frames at 44.1 kHz; the class lands it on 551, dossier section 6).
-    reference = dd.audioecho.FeedbackDelay(
+    reference = dd.audiospace.FeedbackDelay(
         sample_rate=rate, channel_count=channels, max_delay_ms=801.0,
         delay_ms=node_ms, feedback=0.6, mix=2.0)
     reference.play(probes.ArraySource(noise, rate=rate, channels=channels,
@@ -1398,12 +1398,12 @@ def railed_samples(cls, dbfs, seconds=1.0, rate=RATE, **options):
 
 
 class NodeSpy:
-    """While active, every `audioecho.FeedbackDelay.set` call records its
+    """While active, every `audiospace.FeedbackDelay.set` call records its
     options on the node: `_handed` (the latest value of each option) and
     `_writes` (each call's options, in order)."""
 
     def __enter__(self):
-        node_class = dd.audioecho.FeedbackDelay
+        node_class = dd.audiospace.FeedbackDelay
         original = node_class.set
         self._restore = (node_class, original)
 
@@ -1577,7 +1577,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(cls.CAPABILITIES, ("tempo_sync",))
         self.assertEqual(cls.LATENCY_SAMPLES, 0)
         self.assertEqual(cls.TIER, _component.AUDIODSP)
-        self.assertEqual(cls.REQUIRES, ("audioecho",))
+        self.assertEqual(cls.REQUIRES, ("audiospace",))
         effect = cls(silence_src(512), sample_rate=RATE)
         self.assertEqual(effect.latency_samples, 0)
         self.assertEqual(effect.capabilities, ("tempo_sync",))
@@ -2844,16 +2844,16 @@ class TrialClaims(unittest.TestCase):
         self.assertLessEqual(abs(cut / 40.0 - 1.0), step, cut)
 
     def test_construction_needs_audioecho(self):
-        saved = sys.modules.get("audioecho", False)
-        sys.modules["audioecho"] = None
+        saved = sys.modules.get("audiospace", False)
+        sys.modules["audiospace"] = None
         try:
             with self.assertRaises(ImportError):
                 DigitalDelay(silence_src(512), sample_rate=RATE)
         finally:
             if saved is False:
-                del sys.modules["audioecho"]
+                del sys.modules["audiospace"]
             else:
-                sys.modules["audioecho"] = saved
+                sys.modules["audiospace"] = saved
         DigitalDelay(silence_src(512), sample_rate=RATE).deinit()
 
 
@@ -3063,7 +3063,7 @@ CLAIMS = (
      ("Tier1Fast.test_reset_empties_the_line",)),
     ("The class reads the host's transport only while Sync is on.",
      ("Tier1Fast.test_the_transport_is_read_only_with_sync_on",)),
-    ("The class needs audiodsp's `audioecho`, and on a board without it "
+    ("The class needs audiodsp's `audiospace`, and on a board without it "
      "construction raises `ImportError`.",
      ("TrialClaims.test_construction_needs_audioecho",)),
     ("`DigitalDelay` - a clean digital delay with the Boss DD-2's control "

@@ -449,7 +449,7 @@ class ThePlayersText(unittest.TestCase):
 
     def test_construction_needs_audiodynamics_and_audioroute(self):
         self.assertEqual(compressor.Compressor.REQUIRES,
-                         ("audiodynamics", "audioroute"))
+                         ("audiotone", "audioutility"))
         self.assertEqual(kit_player.missing_module_problems(
             compressor.Compressor, RATE), [])
 

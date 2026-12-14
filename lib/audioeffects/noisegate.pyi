@@ -52,8 +52,8 @@ class NoiseGate(_component.Component):
     are higher. A square of the same peak as a sine opens it about 0.63 dB
     higher than the sine, because the key band rings on the square's edges.
 
-    **On a board.** The class needs audiodsp's `audiodynamics`,
-    `audioroute` and `audiomath`, and on a board without any of them
+    **On a board.** The class needs audiodsp's `audiotone` and
+    `audioutility`, and on a board without either of them
     construction raises `ImportError`.
     """
 

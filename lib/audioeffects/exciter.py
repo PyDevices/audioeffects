@@ -63,9 +63,9 @@ class's test file ties its claim sentences to tests.
 # 44.1 kHz rate/7 is above the macro's own 6 kHz top and never bites. **At
 # 22.05 kHz Tune tops out at 3150 Hz**, whatever the knob reads.
 #
-# **Portability: audiodsp.** `audioshaper.Waveshaper` at ×4, `audiobiquad`
-# for the high-pass, `audioroute.Splitter` for the dry copy, and
-# `audiodynamics.Dynamics` **only on `transient`**. It will not import on a
+# **Portability: audiodsp.** `audiotone.Waveshaper` at ×4, `audiotone.Biquad`
+# for the high-pass, `audioutility.Splitter` for the dry copy, and
+# `audiotone.Dynamics` **only on `transient`**. It will not import on a
 # stock CircuitPython board.
 #
 # **Cost**, re-derived 2026-09-18 at the rows both boards took that morning.
@@ -237,21 +237,13 @@ import audiomixer
 from . import _component
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:
-    audiobiquad = None
+    audiotone = None
 try:
-    import audiodynamics
+    import audioutility
 except ImportError:
-    audiodynamics = None
-try:
-    import audioroute
-except ImportError:
-    audioroute = None
-try:
-    import audioshaper
-except ImportError:
-    audioshaper = None
+    audioutility = None
 
 
 #: The output coupling pole, third fix round. Far below Tune's own floor
@@ -333,7 +325,7 @@ TRANSIENT_FAST_RELEASE_MS = 8.0
 #: The blend mixer's buffer, per channel. `Mixer._render_size` is
 #: `buffer_size // 2 // 4 * 4` BYTES, so the 1024 this class shipped handed
 #: back **128 stereo frames** and everything behind it was pulled TWICE per
-#: 256-frame block — including, on `transient`, an `audiodynamics.Dynamics`
+#: 256-frame block — including, on `transient`, an `audiotone.Dynamics`
 #: whose own output block is 256 frames by construction
 #: (`audiodsp_dynamics.h:56`, "the effects library's latency assumptions —
 #: notably the Splitter ring's depth — are written around it"). The board's
@@ -520,8 +512,8 @@ class Exciter(_component.Component):
     shipped patch or with Harmonics and Mix at the top; at -2 dBFS it can.
     No shipped patch leaves a DC offset on its output while it plays.
 
-    **On a board.** The class needs audiodsp's `audioshaper`, `audiobiquad`,
-    `audioroute` and `audiodynamics`, and on a board without them
+    **On a board.** The class needs audiodsp's `audiotone` and
+    `audioutility`, and on a board without them
     construction raises `ImportError`.
     """
 
@@ -534,7 +526,7 @@ class Exciter(_component.Component):
     VERSION = '0.0.1'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioshaper", "audiobiquad", "audioroute", "audiodynamics")
+    REQUIRES = ("audiotone", "audioutility")
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -598,16 +590,16 @@ class Exciter(_component.Component):
         # 100-frame source buffers a reset used to drop what it held: the
         # dry leg then ran 28 frames ahead of the source (audiocomponents
         # #157).
-        head = audioroute.MidSide(width=1.0, sample_rate=rate,
+        head = audioutility.MidSide(width=1.0, sample_rate=rate,
                                   channel_count=channels)
         head.play(self._source)
         self._head = head
-        splitter = audioroute.Splitter(head, taps=2)
+        splitter = audioutility.Splitter(head, taps=2)
         dry = splitter.tap(0)
         wet_in = splitter.tap(1)
 
-        self._hp = audiobiquad.Biquad(
-            mode=audiobiquad.HIGH_PASS,
+        self._hp = audiotone.Biquad(
+            mode=audiotone.HIGH_PASS,
             frequency=self._hz(min(tune, rate * self.TUNE_RATE_FRACTION)),
             Q=0.7071,
             sample_rate=rate, channel_count=channels, mix=1.0)
@@ -629,10 +621,10 @@ class Exciter(_component.Component):
         # (p)5, ruling (n)). A silence test never sees it, because the
         # offset only exists under material. 30 Hz is far below Tune's own
         # 2 kHz floor, so it takes nothing this class makes.
-        self._dc = audiobiquad.Biquad(
-            mode=audiobiquad.HIGH_PASS, frequency=self._hz(DC_BLOCK_HZ),
+        self._dc = audiotone.Biquad(
+            mode=audiotone.HIGH_PASS, frequency=self._hz(DC_BLOCK_HZ),
             Q=0.7071, sample_rate=rate, channel_count=channels, mix=1.0)
-        self._shaper = audioshaper.Waveshaper(
+        self._shaper = audiotone.Waveshaper(
             sample_rate=rate, channel_count=channels, curve=CURVE,
             oversample=factor, mix=1.0, pre_gain=1.0, post_gain=1.0,
             bias=0.0, hysteresis=0.0)
@@ -707,8 +699,8 @@ class Exciter(_component.Component):
         """
         if transient:
             if self._dyn is None:
-                self._dyn = self._own(audiodynamics.Dynamics(
-                    audiodynamics.DYN_TRANSIENT,
+                self._dyn = self._own(audiotone.Dynamics(
+                    audiotone.DYN_TRANSIENT,
                     sample_rate=self._sample_rate,
                     channel_count=self._channel_count,
                     attack_gain_db=TRANSIENT_ATTACK_DB,

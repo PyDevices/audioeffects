@@ -1378,7 +1378,7 @@ class TheGenerator(unittest.TestCase):
 class TheNodeIsNeverAskedPastItsRail(unittest.TestCase):
     """audiodsp#99, re-measured on this class's own curve.
 
-    `audioshaper.Waveshaper` clamps its output at int16, so a `post_gain`
+    `audiotone.Waveshaper` clamps its output at int16, so a `post_gain`
     that asks it for more than full scale clips at the BASE rate, behind
     the decimator, where no oversampling factor reaches. The tube table is
     smooth and does not ring the way a diode clipper does - the bare node
@@ -2216,7 +2216,7 @@ CLAIMS = (
     ("Saturation - lean runs one oversampling factor lower and was "
      "measured at 40 %, so play it when you stack effects.",
      ("DriveCeilingAndLean.test_lean_patch_is_one_factor_down",)),
-    ("It needs `audioshaper`, `audiobiquad`, `audioroute` and `audioecho`, "
+    ("It needs `audiotone`, `audioutility` and `audiospace`, "
      "so a stock CircuitPython board can't run it.",
      ("TheClaims.test_construction_needs_its_four_modules",)),
 )

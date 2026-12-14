@@ -723,7 +723,7 @@ class TheSurface(unittest.TestCase):
         self.assertEqual(Reverb.CAPABILITIES, ())
         self.assertEqual(Reverb.LATENCY_SAMPLES, 0)
         self.assertEqual(Reverb.TIER, _component.AUDIODSP)
-        self.assertEqual(Reverb.REQUIRES, ("audioverb",))
+        self.assertEqual(Reverb.REQUIRES, ("audiospace",))
         effect = silent_build(Reverb)
         self.assertEqual(effect.latency_samples, 0)
         self.assertEqual(effect.capabilities, ())
@@ -809,16 +809,16 @@ class TheSurface(unittest.TestCase):
         self.assertAlmostEqual(effect._handed["damping_hz"], 10804.5)
 
     def test_without_audioverb_construction_raises_import_error(self):
-        saved = sys.modules.get("audioverb")
-        sys.modules["audioverb"] = None
+        saved = sys.modules.get("audiospace")
+        sys.modules["audiospace"] = None
         try:
             with self.assertRaises(ImportError):
                 silent_build(Reverb)
         finally:
             if saved is None:
-                del sys.modules["audioverb"]
+                del sys.modules["audiospace"]
             else:
-                sys.modules["audioverb"] = saved
+                sys.modules["audiospace"] = saved
 
 
 class TheCut(unittest.TestCase):
@@ -1941,7 +1941,7 @@ CLAIMS = (
     ("A value outside a macro's span clamps to the nearer stop, and NaN "
      "takes the option's default.",
      ("TheSurface.test_options_clamp_default_and_refuse",)),
-    ("On a board without `audioverb`, construction raises `ImportError`.",
+    ("On a board without `audiospace`, construction raises `ImportError`.",
      ("TheSurface.test_without_audioverb_construction_raises_import_error",)),
     ("Latency is zero: nothing looks ahead, and Predelay delays only the "
      "tail.",

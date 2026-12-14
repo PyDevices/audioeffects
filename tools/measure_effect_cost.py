@@ -39,8 +39,8 @@ ONE target per run, against a fixed probe source, in three numbers:
     ms/block   wall milliseconds one 256-frame block costs
 
 256 frames is not an arbitrary unit here. Every fixed-size node in the
-audiodsp palette - `audioecho.FeedbackDelay`, `audiodynamics.Dynamics`,
-`audiomath.Multiply`, `audioconvolve.Convolver`, and the `audioroute`
+audiodsp palette - `audiospace.FeedbackDelay`, `audiotone.Dynamics`,
+`audioutility.Multiply`, `audiospace.Convolver`, and the `audioutility`
 splitter's chunk - works in exactly 256-frame blocks, so it is the palette's
 own block. At 48 kHz one such block is 5.333 ms of audio: a target must beat
 5.333 ms/block to keep up at all, and rt is that same fact as a ratio.
@@ -256,8 +256,8 @@ def _source(probe):
 
 
 def _feedback_delay(probe):
-    import audioecho
-    node = audioecho.FeedbackDelay(sample_rate=SAMPLE_RATE,
+    import audiospace
+    node = audiospace.FeedbackDelay(sample_rate=SAMPLE_RATE,
                                    channel_count=CHANNELS, max_delay_ms=250)
     node.set(delay_ms=180.0, feedback=0.45, mix=0.5)
     node.play(probe.output)
@@ -265,8 +265,8 @@ def _feedback_delay(probe):
 
 
 def _dynamics(probe):
-    import audiodynamics
-    node = audiodynamics.Dynamics(audiodynamics.DYN_COMPRESS,
+    import audiotone
+    node = audiotone.Dynamics(audiotone.DYN_COMPRESS,
                                   sample_rate=SAMPLE_RATE,
                                   channel_count=CHANNELS)
     node.set(threshold_db=-20.0, ratio=4.0, attack_ms=5.0, release_ms=120.0,
@@ -276,7 +276,7 @@ def _dynamics(probe):
 
 
 def _multiply(probe):
-    import audiomath
+    import audioutility
     carrier = array("h")
     # A whole number of cycles of a triangle: Multiply loops its modulator,
     # and a partial cycle would step the phase once per table.
@@ -287,7 +287,7 @@ def _multiply(probe):
         carrier.append(value)
     table = audiocore.RawSample(carrier, sample_rate=SAMPLE_RATE,
                                 channel_count=CHANNELS)
-    node = audiomath.Multiply(sample_rate=SAMPLE_RATE,
+    node = audioutility.Multiply(sample_rate=SAMPLE_RATE,
                               channel_count=CHANNELS)
     node.play(probe.output)
     node.modulate(table)
@@ -298,16 +298,16 @@ def _multiply(probe):
 def _splitter(probe):
     """A two-tap splitter with ONE tap consumed - what a parallel branch
     costs before the branch itself does anything."""
-    import audioroute
-    split = audioroute.Splitter(probe.output, taps=2)
+    import audioutility
+    split = audioutility.Splitter(probe.output, taps=2)
     return split.tap(0), (), (split,)
 
 
 def _splitter_two_taps(probe):
     """The same splitter with BOTH taps consumed per block. The difference
     from the row above is what a second reader of the same signal costs."""
-    import audioroute
-    split = audioroute.Splitter(probe.output, taps=2)
+    import audioutility
+    split = audioutility.Splitter(probe.output, taps=2)
     second = split.tap(1)
     return split.tap(0), (second,), (split, second)
 
@@ -316,16 +316,16 @@ def _splitter_four_taps(probe):
     """A four-tap splitter with ALL four taps consumed per block. DeEsser
     and MultibandCompressor both instantiate this graph; the 1-tap and
     2-tap rows do not cover it."""
-    import audioroute
-    split = audioroute.Splitter(probe.output, taps=4)
+    import audioutility
+    split = audioutility.Splitter(probe.output, taps=4)
     extras = (split.tap(1), split.tap(2), split.tap(3))
     return split.tap(0), extras, (split,) + extras
 
 
 def _convolver(taps):
     def build(probe):
-        import audioconvolve
-        node = audioconvolve.Convolver(max_taps=taps, ir_channels=CHANNELS,
+        import audiospace
+        node = audiospace.Convolver(max_taps=taps, ir_channels=CHANNELS,
                                        sample_rate=SAMPLE_RATE,
                                        channel_count=CHANNELS)
         node.play(probe.output)
@@ -471,7 +471,7 @@ def _extra_rawsample(frames):
 #
 # Eight additions landed in the firmware of 2026-09-07. Their settings below
 # are chosen so a row is comparable to the row it argues against, not so it
-# flatters: the `audiobiquad` rows use the same frequency, Q, stages and
+# flatters: the `audiotone.Biquad` rows use the same frequency, Q, stages and
 # feedback as the `audiofilters` rows above them, and the two "@options" rows
 # repeat their base row's settings exactly and add only the new paths.
 
@@ -479,7 +479,7 @@ def _extra_rawsample(frames):
 def q15_curve(points=1024):
     """An odd cubic soft-clip curve as int16 Q15, integer arithmetic only.
 
-    `audioshaper.Waveshaper` takes its curve as data, and cost does not
+    `audiotone.Waveshaper` takes its curve as data, and cost does not
     depend on what is in the table - only on how long it is. What the
     integer arithmetic buys is the same thing it buys in `probe_pcm`: the
     two boards shape against a byte-identical table, so a digest difference
@@ -499,9 +499,9 @@ def q15_curve(points=1024):
 
 def _waveshaper(factor):
     def build(probe):
-        import audioshaper
+        import audiotone
         curve = q15_curve()
-        node = audioshaper.Waveshaper(sample_rate=SAMPLE_RATE,
+        node = audiotone.Waveshaper(sample_rate=SAMPLE_RATE,
                                       channel_count=CHANNELS,
                                       oversample=factor, curve=curve,
                                       pre_gain=8.0, bias=0.0,
@@ -514,8 +514,8 @@ def _waveshaper(factor):
 def _biquad(probe):
     """The same low-pass the `audiofilters.Filter` row measures, on the
     float kernel instead of the Q12 one."""
-    import audiobiquad
-    node = audiobiquad.Biquad(mode=audiobiquad.LOW_PASS, frequency=1200.0,
+    import audiotone
+    node = audiotone.Biquad(mode=audiotone.LOW_PASS, frequency=1200.0,
                               Q=0.707, mix=1.0, sample_rate=SAMPLE_RATE,
                               channel_count=CHANNELS)
     node.play(probe.output)
@@ -532,8 +532,8 @@ def _modal(modes, ringing=True):
     Measuring only the quiet case would flatter it by the ratio of the two.
     """
     def build(probe):
-        import audiomodal
-        node = audiomodal.Bank(modes=modes, sample_rate=SAMPLE_RATE,
+        import audiovoices
+        node = audiovoices.Bank(modes=modes, sample_rate=SAMPLE_RATE,
                                channel_count=CHANNELS)
         for index in range(modes):
             # Spread across the band, all with decays long enough that none of
@@ -548,8 +548,8 @@ def _modal(modes, ringing=True):
 def _allpass(probe):
     """The same six stages, frequency and feedback as the
     `audiofilters.Phaser` row - the comparison audiodsp#36 is about."""
-    import audiobiquad
-    node = audiobiquad.AllPass(stages=6, frequency=800.0, feedback=0.6,
+    import audiotone
+    node = audiotone.AllPass(stages=6, frequency=800.0, feedback=0.6,
                                mix=1.0, sample_rate=SAMPLE_RATE,
                                channel_count=CHANNELS)
     node.play(probe.output)
@@ -558,8 +558,8 @@ def _allpass(probe):
 
 def _ladder(oversample):
     def build(probe):
-        import audioladder
-        node = audioladder.Ladder(sample_rate=SAMPLE_RATE,
+        import audiotone
+        node = audiotone.Ladder(sample_rate=SAMPLE_RATE,
                                   channel_count=CHANNELS,
                                   cutoff_hz=1200.0, resonance=3.5,
                                   drive=1.0, poles=4, passband_comp=0.5,
@@ -572,8 +572,8 @@ def _ladder(oversample):
 def _tank(probe):
     """Dattorro's default network - the tables the node ships - with the
     modulation running, since a static tank is not what the class wants."""
-    import audioverb
-    node = audioverb.Tank(sample_rate=SAMPLE_RATE, channel_count=CHANNELS,
+    import audiospace
+    node = audiospace.Tank(sample_rate=SAMPLE_RATE, channel_count=CHANNELS,
                           max_predelay_ms=200.0, decay=0.7, diffusion=0.75,
                           damping_hz=5000.0, bandwidth_hz=9000.0,
                           low_cut_hz=0.0, predelay_ms=20.0,
@@ -584,8 +584,8 @@ def _tank(probe):
 
 
 def _suboctave(probe):
-    import audiomath
-    node = audiomath.SubOctave(probe.output, order=1, mix=1.0,
+    import audioutility
+    node = audioutility.SubOctave(probe.output, order=1, mix=1.0,
                                threshold=0.01, hold_ms=1.0,
                                sample_rate=SAMPLE_RATE,
                                channel_count=CHANNELS)
@@ -593,23 +593,23 @@ def _suboctave(probe):
 
 
 def _midside(probe):
-    import audioroute
-    node = audioroute.MidSide(probe.output, width=1.5,
+    import audioutility
+    node = audioutility.MidSide(probe.output, width=1.5,
                               sample_rate=SAMPLE_RATE,
                               channel_count=CHANNELS)
     return node, (), (node,)
 
 
 def _feedback_delay_options(probe):
-    """The `audioecho.FeedbackDelay` row's settings, with all four of the
+    """The `audiospace.FeedbackDelay` row's settings, with all four of the
     2026-09-07 options switched on. The difference between the two rows is
     what the new paths cost, measured rather than reasoned about."""
-    import audioecho
+    import audiospace
     shape = array("h")
     points = 256
     for index in range(points):                 # one period of a triangle
         shape.append(_tri(index, points, 32767))
-    node = audioecho.FeedbackDelay(sample_rate=SAMPLE_RATE,
+    node = audiospace.FeedbackDelay(sample_rate=SAMPLE_RATE,
                                    channel_count=CHANNELS, max_delay_ms=250)
     node.set(delay_ms=180.0, feedback=0.45, mix=0.5,
              wow_hz=1.5, wow_depth_ms=2.0, wow_shape=shape,
@@ -625,8 +625,8 @@ def _feedback_delay_09(probe):
     the same bytes at v0.6.1 and v0.6.2 by design. Ran on both boards on
     2026-09-27 as a probe beside the tool (digest
     `3b76320cb19450a8` at v0.6.2, `d9fb49a51cd7379a` at v0.6.1)."""
-    import audioecho
-    node = audioecho.FeedbackDelay(sample_rate=SAMPLE_RATE,
+    import audiospace
+    node = audiospace.FeedbackDelay(sample_rate=SAMPLE_RATE,
                                    channel_count=CHANNELS, max_delay_ms=250)
     node.set(delay_ms=180.0, feedback=0.9, mix=0.5)
     node.play(probe.output)
@@ -667,12 +667,12 @@ def _speed_changer(rate):
 
 
 def _sample_hold(probe):
-    """`audioshaper.SampleHold` at Bitcrusher's default hold: 48000/26040
+    """`audiotone.SampleHold` at Bitcrusher's default hold: 48000/26040
     reduces to 400/217. Since audiodsp e3b95e7 (audiodsp#97) the class holds
     with this one node instead of a SpeedChanger pair, so this row is what
     its budget is priced from; the pair's two rows stay for the record."""
-    import audioshaper
-    node = audioshaper.SampleHold(probe.output, 48000, int(STAND_RATE_HZ))
+    import audiotone
+    node = audiotone.SampleHold(probe.output, 48000, int(STAND_RATE_HZ))
     return node, (), (node,)
 
 
@@ -692,11 +692,11 @@ def _resampler(probe):
 
 
 def _dynamics_options(probe):
-    """The `audiodynamics.Dynamics` row's settings with the expensive half
+    """The `audiotone.Dynamics` row's settings with the expensive half
     of the new options on: the RMS detector, the feedback tap, the 4x
     true-peak reconstruction and a two-pole side-chain band."""
-    import audiodynamics
-    node = audiodynamics.Dynamics(audiodynamics.DYN_COMPRESS,
+    import audiotone
+    node = audiotone.Dynamics(audiotone.DYN_COMPRESS,
                                   sample_rate=SAMPLE_RATE,
                                   channel_count=CHANNELS)
     node.set(threshold_db=-20.0, ratio=4.0, attack_ms=5.0, release_ms=120.0,
@@ -754,9 +754,9 @@ def _waveshaper_drive(factor, pre_gain=None):
     the import is for the table only - the class is not built.
     """
     def build(probe):
-        import audioshaper
+        import audiotone
         from audioeffects.overdrive import CURVE
-        node = audioshaper.Waveshaper(sample_rate=SAMPLE_RATE,
+        node = audiotone.Waveshaper(sample_rate=SAMPLE_RATE,
                                       channel_count=CHANNELS,
                                       oversample=factor, curve=CURVE,
                                       mix=1.0,
@@ -782,9 +782,9 @@ def _waveshaper_bitcrusher(probe):
     2 KB table are not the same memory story on an S3. Settings are the
     class's own - unity everywhere, no oversampling.
     """
-    import audioshaper
+    import audiotone
     from audioeffects.bitcrusher import CURVE
-    node = audioshaper.Waveshaper(sample_rate=SAMPLE_RATE,
+    node = audiotone.Waveshaper(sample_rate=SAMPLE_RATE,
                                   channel_count=CHANNELS,
                                   oversample=1, curve=CURVE, mix=1.0,
                                   pre_gain=1.0, post_gain=1.0, bias=0.0,
@@ -794,15 +794,15 @@ def _waveshaper_bitcrusher(probe):
 
 
 def _biquad_at(mode, frequency, q, gain_db=None):
-    """One `audiobiquad.Biquad` at a named mode, frequency and Q.
+    """One `audiotone.Biquad` at a named mode, frequency and Q.
 
     `mode` is the attribute name rather than the constant, because the
     module is imported inside the builder like every other node here.
     """
     def build(probe):
-        import audiobiquad
+        import audiotone
         extra = {} if gain_db is None else {"gain_db": gain_db}
-        node = audiobiquad.Biquad(mode=getattr(audiobiquad, mode),
+        node = audiotone.Biquad(mode=getattr(audiotone, mode),
                                   frequency=frequency, Q=q, mix=1.0,
                                   sample_rate=SAMPLE_RATE,
                                   channel_count=CHANNELS, **extra)
@@ -812,14 +812,14 @@ def _biquad_at(mode, frequency, q, gain_db=None):
 
 
 def _midside_unity(probe):
-    """`audioroute.MidSide` at width 1.0 - the identity width.
+    """`audioutility.MidSide` at width 1.0 - the identity width.
 
     `Overdrive` opens and closes on one of these, at width 1.0, where the
     node is arithmetically a wire. Whether it is a wire in the samples is
     the question the row exists to answer.
     """
-    import audioroute
-    node = audioroute.MidSide(probe.output, width=1.0,
+    import audioutility
+    node = audioutility.MidSide(probe.output, width=1.0,
                               sample_rate=SAMPLE_RATE,
                               channel_count=CHANNELS)
     return node, (), (node,)
@@ -852,8 +852,8 @@ def _splitter_taps(taps):
     splitter costs the splitter as well and the two have to be separable.
     """
     def build(probe):
-        import audioroute
-        split = audioroute.Splitter(probe.output, taps=taps)
+        import audioutility
+        split = audioutility.Splitter(probe.output, taps=taps)
         extras = tuple(split.tap(index) for index in range(1, taps))
         return split.tap(0), extras, (split,) + extras
     return build
@@ -872,12 +872,12 @@ def _mixer_active(voices):
     The sources are splitter taps rather than independent `RawSample`s on
     purpose: that is the graph the classes build, and it keeps the extra
     source pull out of the figure. The comparison point is therefore
-    `audioroute.Splitter+tap` (2) or `audioroute.Splitter+3` (3), not the
+    `audioutility.Splitter+tap` (2) or `audioutility.Splitter+3` (3), not the
     bare control - subtract that row to get the mixer's own increment.
     """
     def build(probe):
-        import audioroute
-        split = audioroute.Splitter(probe.output, taps=voices)
+        import audioutility
+        split = audioutility.Splitter(probe.output, taps=voices)
         node = audiomixer.Mixer(voice_count=voices, **pcm(2 * BLOCK_BYTES))
         taps = []
         for index in range(voices):
@@ -890,11 +890,11 @@ def _mixer_active(voices):
 
 
 def _dynamics_transient(probe):
-    """`audiodynamics.Dynamics` as `Exciter` constructs it: the transient
+    """`audiotone.Dynamics` as `Exciter` constructs it: the transient
     shaper with both gains at 0 dB, which is what its patch 0 (Character
     off) leaves it at. The detector runs; the gain it applies is unity."""
-    import audiodynamics
-    node = audiodynamics.Dynamics(audiodynamics.DYN_TRANSIENT,
+    import audiotone
+    node = audiotone.Dynamics(audiotone.DYN_TRANSIENT,
                                   sample_rate=SAMPLE_RATE,
                                   channel_count=CHANNELS,
                                   attack_gain_db=0.0, sustain_gain_db=0.0)
@@ -906,14 +906,14 @@ def _dynamics_transient(probe):
 #: path of the node, with a suffix where one node is worth measuring at more
 #: than one size.
 NODES = {
-    "audioecho.FeedbackDelay": _feedback_delay,
-    "audiodynamics.Dynamics": _dynamics,
-    "audiomath.Multiply": _multiply,
-    "audioroute.Splitter": _splitter,
-    "audioroute.Splitter+tap": _splitter_two_taps,
-    "audioroute.Splitter+4": _splitter_four_taps,
-    "audioconvolve.Convolver@1024": _convolver(1024),
-    "audioconvolve.Convolver@48000": _convolver(48000),
+    "audiospace.FeedbackDelay": _feedback_delay,
+    "audiotone.Dynamics": _dynamics,
+    "audioutility.Multiply": _multiply,
+    "audioutility.Splitter": _splitter,
+    "audioutility.Splitter+tap": _splitter_two_taps,
+    "audioutility.Splitter+4": _splitter_four_taps,
+    "audiospace.Convolver@1024": _convolver(1024),
+    "audiospace.Convolver@48000": _convolver(48000),
     "audiofilters.Filter": _filter,
     "audiofilters.Filter@math": _filter_modulated,
     "audiofilters.Phaser": _phaser,
@@ -929,70 +929,70 @@ NODES = {
     "audiocore.RawSample+extra@256": _extra_rawsample(BLOCK_FRAMES),
     "audiocore.RawSample+extra@9600": _extra_rawsample(TREMOLO_LFO_FRAMES),
     # The Phase 1 nodes, firmware of 2026-09-07.
-    "audiobiquad.Biquad": _biquad,
-    "audiomodal.Bank@8": _modal(8),
-    "audiomodal.Bank@16": _modal(16),
-    "audiomodal.Bank@32": _modal(32),
-    "audiomodal.Bank@64": _modal(64),
-    "audiomodal.Bank@64quiet": _modal(64, ringing=False),
-    "audiobiquad.AllPass": _allpass,
-    "audioladder.Ladder": _ladder(1),
-    "audioladder.Ladder@os2": _ladder(2),
-    "audioverb.Tank": _tank,
-    "audiomath.SubOctave": _suboctave,
-    "audioroute.MidSide": _midside,
-    "audioshaper.Waveshaper@x1": _waveshaper(1),
-    "audioshaper.Waveshaper@x2": _waveshaper(2),
-    "audioshaper.Waveshaper@x4": _waveshaper(4),
-    "audioshaper.Waveshaper@x8": _waveshaper(8),
-    "audioecho.FeedbackDelay@options": _feedback_delay_options,
-    "audiodynamics.Dynamics@options": _dynamics_options,
+    "audiotone.Biquad": _biquad,
+    "audiovoices.Bank@8": _modal(8),
+    "audiovoices.Bank@16": _modal(16),
+    "audiovoices.Bank@32": _modal(32),
+    "audiovoices.Bank@64": _modal(64),
+    "audiovoices.Bank@64quiet": _modal(64, ringing=False),
+    "audiotone.AllPass": _allpass,
+    "audiotone.Ladder": _ladder(1),
+    "audiotone.Ladder@os2": _ladder(2),
+    "audiospace.Tank": _tank,
+    "audioutility.SubOctave": _suboctave,
+    "audioutility.MidSide": _midside,
+    "audiotone.Waveshaper@x1": _waveshaper(1),
+    "audiotone.Waveshaper@x2": _waveshaper(2),
+    "audiotone.Waveshaper@x4": _waveshaper(4),
+    "audiotone.Waveshaper@x8": _waveshaper(8),
+    "audiospace.FeedbackDelay@options": _feedback_delay_options,
+    "audiotone.Dynamics@options": _dynamics_options,
     # Phase 5: the row that can show audiodsp#154, and the loop low-pass.
-    "audioecho.FeedbackDelay@fb0.9": _feedback_delay_09,
-    "audioecho.FeedbackDelay@options+damping":
+    "audiospace.FeedbackDelay@fb0.9": _feedback_delay_09,
+    "audiospace.FeedbackDelay@options+damping":
         _feedback_delay_options_damping,
     # The rate path, Phase 4. Both legs of Bitcrusher's pair, at its rates.
     "audiospeed.SpeedChanger": _speed_changer(48000.0 / STAND_RATE_HZ),
     "audiospeed.SpeedChanger@up": _speed_changer(STAND_RATE_HZ / 48000.0),
-    "audioshaper.SampleHold": _sample_hold,
+    "audiotone.SampleHold": _sample_hold,
     "audiospeed.Resampler": _resampler,
     # The drive classes' own settings, Phase 4's digest-cause pass.
-    "audioshaper.Waveshaper@drive1": _waveshaper_drive(1),
-    "audioshaper.Waveshaper@drive2": _waveshaper_drive(2),
-    "audioshaper.Waveshaper@drive4": _waveshaper_drive(4),
-    "audioshaper.Waveshaper@drive8": _waveshaper_drive(8),
-    "audioshaper.Waveshaper@drive4exact": _waveshaper_drive(
+    "audiotone.Waveshaper@drive1": _waveshaper_drive(1),
+    "audiotone.Waveshaper@drive2": _waveshaper_drive(2),
+    "audiotone.Waveshaper@drive4": _waveshaper_drive(4),
+    "audiotone.Waveshaper@drive8": _waveshaper_drive(8),
+    "audiotone.Waveshaper@drive4exact": _waveshaper_drive(
         4, pre_gain=OD_PRE_GAIN_EXACT),
-    "audioshaper.Waveshaper@drive1exact": _waveshaper_drive(
+    "audiotone.Waveshaper@drive1exact": _waveshaper_drive(
         1, pre_gain=OD_PRE_GAIN_EXACT),
     # Phase 4's palette: a 3-tap splitter, and the mixer with two and three
     # voices actually playing.
-    "audioshaper.Waveshaper@bits12": _waveshaper_bitcrusher,
-    "audioroute.Splitter+3": _splitter_taps(3),
+    "audiotone.Waveshaper@bits12": _waveshaper_bitcrusher,
+    "audioutility.Splitter+3": _splitter_taps(3),
     "audiomixer.Mixer@2active": _mixer_active(2),
     "audiomixer.Mixer@3active": _mixer_active(3),
-    "audiobiquad.Biquad@hp720": _biquad_at("HIGH_PASS", 720.0, 0.15),
-    "audiobiquad.Biquad@lp6000": _biquad_at("LOW_PASS", 6000.0, 0.15),
-    "audiobiquad.Biquad@shelf3000": _biquad_at("HIGH_SHELF", 3000.0, 0.5,
+    "audiotone.Biquad@hp720": _biquad_at("HIGH_PASS", 720.0, 0.15),
+    "audiotone.Biquad@lp6000": _biquad_at("LOW_PASS", 6000.0, 0.15),
+    "audiotone.Biquad@shelf3000": _biquad_at("HIGH_SHELF", 3000.0, 0.5,
                                                gain_db=6.0),
     # The four filters `Overdrive` runs at patch 0 and the one `Exciter`
     # does, at the values their `_refresh()` computes rather than the ones
     # their constructors take - read off the built classes and written here
     # as literals, so every leg configures the node from the same decimal.
-    "audiobiquad.Biquad@od-hp": _biquad_at("HIGH_PASS", 723.9403965759934,
+    "audiotone.Biquad@od-hp": _biquad_at("HIGH_PASS", 723.9403965759934,
                                            0.25),
-    "audiobiquad.Biquad@od-c4": _biquad_at("LOW_PASS", 21029.49403593439,
+    "audiotone.Biquad@od-c4": _biquad_at("LOW_PASS", 21029.49403593439,
                                            0.4968844520277081),
-    "audiobiquad.Biquad@od-lp": _biquad_at("LOW_PASS", 6960.3072719046795,
+    "audiotone.Biquad@od-lp": _biquad_at("LOW_PASS", 6960.3072719046795,
                                            0.27210198787316137),
-    "audiobiquad.Biquad@od-shelf": _biquad_at("LOW_SHELF", 80.0, 0.5,
+    "audiotone.Biquad@od-shelf": _biquad_at("LOW_SHELF", 80.0, 0.5,
                                               gain_db=0.0031496062992125706),
-    "audiobiquad.Biquad@ex-hp": _biquad_at("HIGH_PASS", 4026.4555023450857,
+    "audiotone.Biquad@ex-hp": _biquad_at("HIGH_PASS", 4026.4555023450857,
                                            0.7071),
-    "audioroute.MidSide@1": _midside_unity,
+    "audioutility.MidSide@1": _midside_unity,
     "audiomixer.Mixer@unity": _mixer_at((1.0, 1.0), 0),
     "audiomixer.Mixer@blend": _mixer_at((0.0, OD_BLEND_LEVEL), 1),
-    "audiodynamics.Dynamics@transient": _dynamics_transient,
+    "audiotone.Dynamics@transient": _dynamics_transient,
 }
 
 
@@ -1102,8 +1102,8 @@ def _rebuilt(name):
 #: measures beside it (see "THE CONTROL" above). From the classes' own
 #: docstrings and dossiers; a class not named here gets no beside row.
 BESIDE = {
-    "DigitalDelay": "audioecho.FeedbackDelay@options",
-    "SlapbackDelay": "audioecho.FeedbackDelay@options",
+    "DigitalDelay": "audiospace.FeedbackDelay@options",
+    "SlapbackDelay": "audiospace.FeedbackDelay@options",
     "Flanger": "audiodelays.Flanger",
 }
 

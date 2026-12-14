@@ -26,7 +26,7 @@ class BandPass(_component.Component):
     exact silence out. A hard jump in Frequency or Width rings out as a
     click; move the knob in steps and it sweeps.
 
-    **On a board.** The class needs audiodsp's `audiobiquad`, and on a board
+    **On a board.** The class needs audiodsp's `audiotone`, and on a board
     without it construction raises `ImportError`.
     """
 

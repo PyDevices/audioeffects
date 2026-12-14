@@ -33,11 +33,11 @@ except ImportError:                     # pragma: no cover - a bare build
     audiomixer = None
 
 try:
-    import audioecho
-    import audioroute
+    import audiospace
+    import audioutility
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = None
-    audioroute = None
+    audiospace = None
+    audioutility = None
 
 
 #: Section 6's spans, fixed on every instance.
@@ -272,7 +272,7 @@ class MultiTapDelay(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioecho", "audioroute")
+    REQUIRES = ("audiospace", "audioutility")
 
     CAPABILITIES = ("tempo_sync",)
     _SYNC_MACRO = SYNC_I
@@ -384,26 +384,26 @@ class MultiTapDelay(_component.Component):
         self._resetting = False
 
         # The input adapter re-blocks whatever the app hands the class into
-        # the palette's own blocks, which `audioroute.Splitter` needs: a
+        # the palette's own blocks, which `audioutility.Splitter` needs: a
         # bare `audiocore.RawSample` hands back its whole array at once. It
         # is also what Mix 0 hands out (`_route`), so the source is read
         # through it, and only through it, at every Mix: whatever part of a
         # source buffer it holds plays next, whichever way the output goes.
-        adapter = audioroute.MidSide(width=1.0, sample_rate=rate,
+        adapter = audioutility.MidSide(width=1.0, sample_rate=rate,
                                      channel_count=channels)
         adapter.play(self._source)
         # A MidSide with no source hands out one block of zeros per pull and
         # never finishes: what the tap node primes from, and what the
         # Splitter reads while the graph is wired and while `_resync` swaps
         # tap 1's pending block for zeros (`_route`).
-        self._hush = audioroute.MidSide(width=1.0, sample_rate=rate,
+        self._hush = audioutility.MidSide(width=1.0, sample_rate=rate,
                                         channel_count=channels)
         # The Splitter reads the adapter through a port, so `_wire` and
         # `_resync` can point it at `_hush` without touching the adapter:
         # a MidSide's `play()` drops the frames it holds, and the unread
         # rest of a long source buffer has to stay where it is.
-        self._in = audioroute.Port(adapter)
-        split = audioroute.Splitter(self._in, taps=2)
+        self._in = audioutility.Port(adapter)
+        split = audioutility.Splitter(self._in, taps=2)
         dry = split.tap(0)
         tap1 = split.tap(1)
         self._silence = audiocore.RawSample(
@@ -412,12 +412,12 @@ class MultiTapDelay(_component.Component):
         # The tap node always plays this port; the graph's two shapes are
         # the port pointed at the lap node or at the Splitter's tap, and a
         # re-point is one store that pulls nothing.
-        self._feed = audioroute.Port(self._hush)
+        self._feed = audioutility.Port(self._hush)
 
         # The laps: the lap node recirculates at P with the darkening in
         # its loop. Its `mix` is the Feedback, so its output is the dry plus
         # Feedback x the loop: lap 1 at unity, lap n at Feedback^(n - 1).
-        self._fd = audioecho.FeedbackDelay(
+        self._fd = audiospace.FeedbackDelay(
             sample_rate=rate, channel_count=channels,
             max_delay_ms=max_lap_ms + 1.0,
             delay_ms=max_lap_ms * 0.5, feedback=0.0, mix=0.0,
@@ -439,7 +439,7 @@ class MultiTapDelay(_component.Component):
         # output (a mixer voice's `play()` does) would otherwise reach the
         # Mixer, whose voices re-prime from the Splitter's taps and throw
         # away the source's block they already hold (`_route`).
-        self._tail = audioroute.MidSide(width=1.0, sample_rate=rate,
+        self._tail = audioutility.MidSide(width=1.0, sample_rate=rate,
                                         channel_count=channels)
         self._tail.play(self._mixer)
         # What Mix 0 hands out (`_bypass`): the input adapter behind one
@@ -447,7 +447,7 @@ class MultiTapDelay(_component.Component):
         # so a host resetting the output at Mix 0 leaves the adapter's
         # unread frames where they are, as the tail does above Mix 0. The
         # adapter hands it whole 256-frame blocks, so it never holds any.
-        self._through = audioroute.MidSide(width=1.0, sample_rate=rate,
+        self._through = audioutility.MidSide(width=1.0, sample_rate=rate,
                                            channel_count=channels)
         self._through.play(adapter)
 

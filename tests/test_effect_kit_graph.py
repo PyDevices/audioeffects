@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "support"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import audiocore                                                # noqa: E402
-import audioroute                                               # noqa: E402
+import audioutility                                               # noqa: E402
 import kit_probes as probes                                     # noqa: E402
 from audioeffects.exciter import Exciter                       # noqa: E402
 from tools import effect_measurements as kit                    # noqa: E402
@@ -90,7 +90,7 @@ class UnreadTapIsHarmlessTest(unittest.TestCase):
 
     def _pull_one_tap(self, block, frames=40000, taps=2, read=1):
         source = probes.ArraySource(self._ramp(frames), rate=RATE, block=block)
-        splitter = audioroute.Splitter(source, taps=taps)
+        splitter = audioutility.Splitter(source, taps=taps)
         tap = splitter.tap(read)
         pcm = bytearray()
         while len(pcm) < frames * 4:
@@ -159,7 +159,7 @@ class WholeGraphTest(unittest.TestCase):
         # names. `Bitcrusher` is the case: a Splitter, a hold in front of
         # the shaper, and a dry voice muted to zero. The hold was a
         # SpeedChanger pair until audiodsp e3b95e7; it is an
-        # `audioshaper.SampleHold` now (audiodsp#97), which also calls its
+        # `audiotone.SampleHold` now (audiodsp#97), which also calls its
         # source `source` and is just as nameless to the walk.
         from audioeffects.bitcrusher import Bitcrusher
         probe = sine(1000.0, -12.0, 8000)
@@ -260,7 +260,7 @@ class MixPushTest(unittest.TestCase):
     """
 
     def test_the_fallback_reaches_a_dry_leg_that_is_inside_a_node(self):
-        # `Fuzz`'s germanium graph blends inside `audioshaper.Waveshaper`,
+        # `Fuzz`'s germanium graph blends inside `audiotone.Waveshaper`,
         # so there is no voice to mute and the macro is the only handle.
         from audioeffects.fuzz import Fuzz
         probe = sine(1010.0, -6.0, 8000)

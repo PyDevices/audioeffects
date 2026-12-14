@@ -99,7 +99,7 @@ class Fuzz(_component.Component):
     77 % of a block and the costliest patch at 78 %. Fuzz - lean shapes at
     x2 and was measured at 33 %, so play it when you stack effects.
 
-    It needs `audioshaper`, `audiobiquad` and `audioroute`, so a stock
+    It needs `audiotone` and `audioutility`, so a stock
     CircuitPython board can't run it.
     """
 

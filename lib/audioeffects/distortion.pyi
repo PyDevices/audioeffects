@@ -88,8 +88,8 @@ class Distortion(_component.Component):
     that `wet_ceiling()` reports. No shipped patch sits on a DC offset, and
     the first note does not arrive on one.
 
-    **On a board.** The class needs audiodsp's `audioshaper`, `audiobiquad`
-    and `audioroute`, and on a board without them construction raises
+    **On a board.** The class needs audiodsp's `audiotone` and
+    `audioutility`, and on a board without them construction raises
     `ImportError`.
     """
 

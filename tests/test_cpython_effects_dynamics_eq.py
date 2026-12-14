@@ -167,15 +167,15 @@ class DynamicsAndEQTest(unittest.TestCase):
         # An 80 Hz LOW_SHELF asked for +1.5 dB used to lift everything below
         # it by +13.4 - Q15 coefficients have nowhere near enough resolution
         # to describe a gentle shelf that low. audiodsp widened them, and since
-        # audiodsp#77 the widened kernel is audiobiquad's alone: synthio.Biquad
+        # audiodsp#77 the widened kernel is in `audiotone.Biquad` alone: synthio.Biquad
         # runs CircuitPython's Q15 arithmetic on every target again (-7.65 dB
         # here at the cebb7ca floor), so the claim is read where it lives, and
         # `Saturation` builds its shelves there.
-        import audiobiquad
+        import audiotone
 
         def shelf(source_sample):
-            node = audiobiquad.Biquad(
-                mode=audiobiquad.LOW_SHELF, frequency=80.0, Q=0.707,
+            node = audiotone.Biquad(
+                mode=audiotone.LOW_SHELF, frequency=80.0, Q=0.707,
                 gain_db=1.5, sample_rate=audioeffects.sample_rate(),
                 channel_count=audioeffects.channel_count())
             node.play(source_sample)

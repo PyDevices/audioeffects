@@ -21,9 +21,9 @@ from .digitaldelay import (CUT_LAP_FACTOR, DIVISION_BEATS, laps_to_zero,
 from .slapbackdelay import tone_excess
 
 try:
-    import audioecho
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = None
+    audiospace = None
 
 
 #: The Time span, fixed on every instance (dossier section 6): 20-1000 ms,
@@ -157,7 +157,7 @@ class PingPongDelay(_component.Component):
     knob's span clamps to the nearer stop, a `tone_hz` or `cut_hz` of 0 or
     less is that filter out, and NaN takes the option's default. `reset()`
     empties the line and returns to patch 0. The class needs audiodsp's
-    `audioecho`, and on a board without it construction raises
+    `audiospace`, and on a board without it construction raises
     `ImportError`.
     """
 
@@ -169,7 +169,7 @@ class PingPongDelay(_component.Component):
     TIER = _component.AUDIODSP
     #: The exact constructor values a rack's reset puts back with the knobs.
     _KEPT = ('_time_exact',)
-    REQUIRES = ("audioecho",)
+    REQUIRES = ("audiospace",)
 
     CAPABILITIES = ("tempo_sync",)
     _SYNC_MACRO = SYNC_I
@@ -275,7 +275,7 @@ class PingPongDelay(_component.Component):
                   _between(_option(division, DEFAULT_DIVISION), 0.0, 15.0),
                   tone_hz,
                   cut_hz)
-        self._delay = audioecho.FeedbackDelay(
+        self._delay = audiospace.FeedbackDelay(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             max_delay_ms=max_time_ms + LINE_HEADROOM_MS,

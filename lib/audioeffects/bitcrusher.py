@@ -45,9 +45,9 @@ test file ties its claim sentences to tests.
 # no-op at the shipped Mix.
 #
 # Portability: audiodsp, and nothing of CircuitPython's.
-# `audioshaper.Waveshaper` ×1 holds the round-to-nearest staircase
+# `audiotone.Waveshaper` ×1 holds the round-to-nearest staircase
 # (`audiofilters.Distortion` is 19.6 ms/block and does not fit).
-# `audioshaper.SampleHold` is the hold. `audiobiquad` is the optional band
+# `audiotone.SampleHold` is the hold. `audiotone.Biquad` is the optional band
 # limit. Every node is audiodsp's own and is in `REQUIRES`; until 2026-09-17
 # Rate was a pair of `audiospeed.SpeedChanger` nodes, and that module is a
 # CircuitPython port whose Q16 rate grid this class could not land on
@@ -181,21 +181,13 @@ import audiomixer
 from . import _component
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:
-    audiobiquad = None
+    audiotone = None
 try:
-    import audioroute
+    import audioutility
 except ImportError:
-    audioroute = None
-try:
-    import audioshaper
-except ImportError:
-    audioshaper = None
-try:
-    import audiodynamics
-except ImportError:
-    audiodynamics = None
+    audioutility = None
 
 
 STAND_RATE_HZ = 26040.0
@@ -1385,7 +1377,7 @@ class Bitcrusher(_component.Component):
 
 
 
-    It needs `audioshaper`, `audiobiquad`, `audioroute` and `audiodynamics`,
+    It needs `audiotone` and `audioutility`,
     so a stock CircuitPython board can't run it.
     """
 
@@ -1398,8 +1390,7 @@ class Bitcrusher(_component.Component):
     VERSION = '0.0.1'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioshaper", "audiobiquad", "audioroute",
-                "audiodynamics")
+    REQUIRES = ("audiotone", "audioutility")
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -1446,12 +1437,12 @@ class Bitcrusher(_component.Component):
         # 100-frame source buffers a reset used to drop what it held: the
         # dry leg then ran 28 frames ahead of the source (audiocomponents
         # #157).
-        head = audioroute.MidSide(
+        head = audioutility.MidSide(
             width=1.0, sample_rate=self._sample_rate,
             channel_count=self._channel_count)
         head.play(self._source)
         self._head = head
-        split = audioroute.Splitter(head, taps=2)
+        split = audioutility.Splitter(head, taps=2)
         dry = split.tap(0)
         wet_in = split.tap(1)
 
@@ -1467,15 +1458,15 @@ class Bitcrusher(_component.Component):
         sections = []
         upstream = wet_in
         for index in range(BAND_SECTIONS):
-            node = audiobiquad.Biquad(
-                mode=audiobiquad.LOW_PASS, frequency=1000.0,
+            node = audiotone.Biquad(
+                mode=audiotone.LOW_PASS, frequency=1000.0,
                 Q=BAND_QS[index], mix=1.0, sample_rate=rate,
                 channel_count=channels)
             node.play(upstream)
             sections.append(node)
             upstream = node
 
-        hold = audioshaper.SampleHold(wet_in, num=1, den=1)
+        hold = audiotone.SampleHold(wet_in, num=1, den=1)
 
         dither_a = audiocore.RawSample(
             _rect_table(DITHER_FRAMES_A, channels, 0xC0FFEE),
@@ -1491,15 +1482,15 @@ class Bitcrusher(_component.Component):
         # says a class is: so the sum that reaches the quantiser goes
         # through a gate whose threshold sits 6 dB above the dither's own
         # level, and what closes it is the input going away.
-        dither_gate = audiodynamics.Dynamics(
-            audiodynamics.DYN_GATE,
+        dither_gate = audiotone.Dynamics(
+            audiotone.DYN_GATE,
             sample_rate=rate, channel_count=channels,
             threshold_db=DITHER_GATE_DB, attack_ms=0.0,
             release_ms=DITHER_GATE_RELEASE_MS, hold_ms=DITHER_GATE_HOLD_MS,
             depth_db=-80.0, lookahead_ms=0.0)
         dither_mix = _component.ramp_levels(
             audiomixer.Mixer(voice_count=3, **pcm), rate)
-        shaper = audioshaper.Waveshaper(
+        shaper = audiotone.Waveshaper(
             sample_rate=rate, channel_count=channels, curve=CURVE,
             oversample=1, mix=1.0, pre_gain=1.0, post_gain=1.0,
             bias=0.0, hysteresis=0.0)
@@ -1778,7 +1769,7 @@ class Bitcrusher(_component.Component):
         (a hold cannot invent frames), which at 22.05 kHz makes the top
         four of the knob's seventeen MIDI stops -- and patch 0's own hold --
         an identity; and the asked rate is rounded to the whole hertz so the
-        ratio can be exact. `audioshaper.SampleHold` reduces the pair, so
+        ratio can be exact. `audiotone.SampleHold` reduces the pair, so
         this is `sample_rate * den / num` off the node itself rather than
         the class's arithmetic repeated.
         """

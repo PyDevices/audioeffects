@@ -40,7 +40,7 @@ import audiofilters
 import audiomixer
 
 try:
-    from audioroute import Port
+    from audioutility import Port
 except ImportError:                                   # pragma: no cover
     Port = None
 
@@ -2253,7 +2253,7 @@ _COMPONENT = _component.Component if _component is not None else object
 class Plain(_COMPONENT):
     NAME = "LifecyclePlain"
     TIER = "audiodsp" if _component is None else _component.AUDIODSP
-    REQUIRES = ("audioroute",)
+    REQUIRES = ("audioutility",)
     LATENCY_SAMPLES = 0
     TAIL_SAMPLES = 0
     MACRO_LABELS = ("Mix", "Gain")
@@ -2287,7 +2287,7 @@ class Routed(Plain):
     """Mix 0 routes around a 5 ms echo line to the source; the way back
     rejoins, clearing the line, and re-arms."""
     NAME = "LifecycleRouted"
-    REQUIRES = ("audioroute",)
+    REQUIRES = ("audioutility",)
     TAIL_SAMPLES = 512
 
     def _build(self, mix=1.0, gain=1.0, patch=None):
@@ -2529,15 +2529,15 @@ class LoudJump(Plain):
     HI = (2.5, 1.0)
 
     def _build(self, mix=1.0, gain=0.0, patch=None):
-        import audioshaper
-        self._shaper = self._own(audioshaper.Waveshaper(
+        import audiotone
+        self._shaper = self._own(audiotone.Waveshaper(
             sample_rate=self._sample_rate, channel_count=self._channel_count,
             curve=array("h", (-32767, 0, 32767)), oversample=1,
             pre_gain=self.LO[0], post_gain=self.LO[1], mix=1.0))
         Plain._build(self, mix, gain, patch)
 
     def _arm(self):
-        self._shaper.play(self._source, loop=True)
+        self._shaper.play(self._source)
         self._mixer.voice[0].play(self._shaper, loop=True)
         self._mixer.voice[1].play(self._dc, loop=True)
 

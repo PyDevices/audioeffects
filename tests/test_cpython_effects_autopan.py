@@ -194,12 +194,12 @@ class MonoStillPans(AutoPan):
 
     def _build(self, rate=2.0, depth=1.0, shape=1.0, law_db=None,
                centre=0.0, phase=0.0, sync=0.0, patch=None):
-        import audiomath
+        import audioutility
         if law_db is None:
             law_db = type(self).LAW_POWER_DB
         self._table = None
         self._q15 = None
-        node = audiomath.Multiply(
+        node = audioutility.Multiply(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count, mix=1.0)
         node.play(self._source)
@@ -572,16 +572,16 @@ class TheClaims(unittest.TestCase):
             self.assertLessEqual(int(np.abs(got[:, 1 - near]).max()), 1)
 
     def test_construction_needs_audiomath(self):
-        saved = sys.modules.get("audiomath", False)
-        sys.modules["audiomath"] = None
+        saved = sys.modules.get("audioutility", False)
+        sys.modules["audioutility"] = None
         try:
             with self.assertRaises(ImportError):
                 _made()
         finally:
             if saved is False:
-                del sys.modules["audiomath"]
+                del sys.modules["audioutility"]
             else:
-                sys.modules["audiomath"] = saved
+                sys.modules["audioutility"] = saved
         _made().deinit()
 
 
@@ -633,7 +633,7 @@ CLAIMS = (
      ("TierOne.test_latency_and_tail_are_zero",
       "TierOne.test_click_agrees_at_48k",
       "TierOne.test_reported_latency_short_goes_red")),
-    ("The class needs audiodsp's `audiomath`, and on a board without it "
+    ("The class needs audiodsp's `audioutility`, and on a board without it "
      "construction raises `ImportError`.",
      ("TheClaims.test_construction_needs_audiomath",)),
 )

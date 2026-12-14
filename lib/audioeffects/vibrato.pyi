@@ -70,7 +70,7 @@ class Vibrato(_component.Component):
     default, which is 192 samples at 48 kHz and 176 at 44.1 kHz. Nothing
     looks ahead.
 
-    **On a board.** The class needs audiodsp's `audioecho`, and on a board
+    **On a board.** The class needs audiodsp's `audiospace`, and on a board
     without it construction raises `ImportError`.
     """
 

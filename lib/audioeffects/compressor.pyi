@@ -57,8 +57,8 @@ class Compressor(_component.Component):
     **Levels.** Keep the input under -6 dBFS and the defaults and patches
     stay off the rails.
 
-    **On a board.** The class needs audiodsp's `audiodynamics` and
-    `audioroute`, and on a board without them construction raises
+    **On a board.** The class needs audiodsp's `audiotone` and
+    `audioutility`, and on a board without them construction raises
     `ImportError`.
     """
 

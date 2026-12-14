@@ -42,8 +42,8 @@ except (ImportError, AttributeError, NameError):   # no os.path natively
     pass
 
 import audiocore                                            # noqa: E402
-import audioecho                                            # noqa: E402
 import audiomixer                                           # noqa: E402
+import audiospace                                            # noqa: E402
 from audioeffects import _component                         # noqa: E402
 import audioeffects                                         # noqa: E402
 
@@ -240,7 +240,7 @@ class LateMatrix(StereoWidener):
 
     def _build_graph(self):
         StereoWidener._build_graph(self)
-        self._late = self._own(audioecho.FeedbackDelay(
+        self._late = self._own(audiospace.FeedbackDelay(
             sample_rate=self._sample_rate, channel_count=2, max_delay_ms=2.0,
             delay_frames=1, feedback=0.0, mix=2.0), reset=self._late_clear)
         self._late.play(self._ms)

@@ -27,10 +27,10 @@ class's test file ties its claim sentences to tests.
 # comes back as it was built: cleared, the output capacitor charged on the
 # bias at the scoop patches, the voices re-armed (audiocomponents#113).
 #
-# **Portability tier: audiodsp** (`REQUIRES = ("audioshaper", "audiobiquad",
-# "audioroute")`). The clipper is `audioshaper.Waveshaper` with a table
+# **Portability tier: audiodsp** (`REQUIRES = ("audiotone",
+# "audioutility")`). The clipper is `audiotone.Waveshaper` with a table
 # derived from the 1N4148 pair (tools/curves/distortion_curve.py). Tone and
-# the Rat's legs are `audiobiquad` so a 60 Hz pole still decays to exact
+# the Rat uses `audiotone.Biquad` on both legs so a 60 Hz pole still decays to exact
 # zero; `synthio.Biquad` / `audiofilters.Filter` would not (audiodsp#77).
 # `scoop` also carries the DS-1's **output coupling capacitor** at 20 Hz.
 # It is no longer load-bearing: **Asymmetry is a second table now, not a
@@ -162,19 +162,14 @@ import math
 from . import _component
 
 try:
-    import audioshaper
+    import audiotone
 except ImportError:
-    audioshaper = None
+    audiotone = None
 
 try:
-    import audiobiquad
+    import audioutility
 except ImportError:
-    audiobiquad = None
-
-try:
-    import audioroute
-except ImportError:
-    audioroute = None
+    audioutility = None
 
 import audiocore
 import audiomixer
@@ -452,7 +447,7 @@ PARK_HZ = 40000.0
 PARK_LO_HZ = 5.0
 
 #: The measured integer-onset click delay per oversampling factor, which
-#: is what `latency_samples` reports at full wet. `audioshaper.
+#: is what `latency_samples` reports at full wet. `audiotone.
 #: GROUP_DELAY_SAMPLES` is the half-band's group delay (0 / 2.2 / 3.3 /
 #: 3.9); the onset of a symmetric response arrives before its centroid, so
 #: these are the numbers a click actually reads.
@@ -549,8 +544,8 @@ class Distortion(_component.Component):
     that `wet_ceiling()` reports. No shipped patch sits on a DC offset, and
     the first note does not arrive on one.
 
-    **On a board.** The class needs audiodsp's `audioshaper`, `audiobiquad`
-    and `audioroute`, and on a board without them construction raises
+    **On a board.** The class needs audiodsp's `audiotone` and
+    `audioutility`, and on a board without them construction raises
     `ImportError`.
     """
 
@@ -563,7 +558,7 @@ class Distortion(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioshaper", "audiobiquad", "audioroute")
+    REQUIRES = ("audiotone", "audioutility")
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 2
@@ -631,7 +626,7 @@ class Distortion(_component.Component):
     ASYM_BLEND_STEPS = 256
 
     #: The largest share of full scale the clipper's output may be asked
-    #: for. Above it `audioshaper.Waveshaper` saturates its own output on
+    #: for. Above it `audiotone.Waveshaper` saturates its own output on
     #: the decimator's ring - see `_headroom`, and the knee measured on the
     #: bare node: clean to 0.74, -47.9 dB at 0.80, -34.0 dB at 1.00.
     CLIPPER_CEILING = 0.74
@@ -712,22 +707,22 @@ class Distortion(_component.Component):
 
     def _lp(self, frequency):
         f0, q = _fo_lp(self._hz(frequency), self._sample_rate)
-        node = audiobiquad.Biquad(
-            mode=audiobiquad.LOW_PASS, frequency=f0, Q=q, mix=1.0,
+        node = audiotone.Biquad(
+            mode=audiotone.LOW_PASS, frequency=f0, Q=q, mix=1.0,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count)
         return self._own(node)
 
     def _hp(self, frequency):
         f0, q = _fo_hp(self._hz(frequency), self._sample_rate)
-        node = audiobiquad.Biquad(
-            mode=audiobiquad.HIGH_PASS, frequency=f0, Q=q, mix=1.0,
+        node = audiotone.Biquad(
+            mode=audiotone.HIGH_PASS, frequency=f0, Q=q, mix=1.0,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count)
         return self._own(node)
 
     def _level_node(self, level):
-        node = audioshaper.Waveshaper(
+        node = audiotone.Waveshaper(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             curve=LEVEL_LINE, oversample=1, pre_gain=1.0,
@@ -794,19 +789,19 @@ class Distortion(_component.Component):
         self._scoop = bool(scoop)
         self._wiring = []
         self._mixers = []
-        adapter = self._own(audioroute.MidSide(
+        adapter = self._own(audioutility.MidSide(
             width=1.0, sample_rate=self._sample_rate,
             channel_count=self._channel_count), reset=False)
         adapter.play(self._source)
         self._head = adapter
         mix_split = self._own(
-            audioroute.Splitter(adapter, taps=2), reset=False)
+            audioutility.Splitter(adapter, taps=2), reset=False)
         self._head_split = mix_split
         self._dry_tap = self._own(mix_split.tap(0), reset=False)
         wet_in = self._own(mix_split.tap(1), reset=False)
 
         if not scoop:
-            legs = self._own(audioroute.Splitter(wet_in, taps=2), reset=False)
+            legs = self._own(audioutility.Splitter(wet_in, taps=2), reset=False)
             # 1 + a*HP(60) + b*HP(1539), normalised by the DC-to-treble gain
             # so the mixer levels sum to exactly 1 and nothing clips on the
             # way to the clipper. The follower's unity path is voice 0's own
@@ -850,7 +845,7 @@ class Distortion(_component.Component):
         if not scoop:
             self._out_hp = None
 
-        self._shaper = self._own(audioshaper.Waveshaper(
+        self._shaper = self._own(audiotone.Waveshaper(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             curve=curve,
@@ -880,7 +875,7 @@ class Distortion(_component.Component):
             self._out_hp = self._hp(OUT_HP_HZ)
             self._out_hp.play(self._clip_lp)
             tone_split = self._own(
-                audioroute.Splitter(self._out_hp, taps=2), reset=False)
+                audioutility.Splitter(self._out_hp, taps=2), reset=False)
             self._tone_lp = self._lp(TONE_LP_HZ)
             self._tone_hp = self._hp(TONE_HP_HZ)
             self._tone_lp.play(tone_split.tap(0))

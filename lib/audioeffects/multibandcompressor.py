@@ -35,12 +35,12 @@ test file ties its claim sentences to tests.
 #
 # Three things this class had to measure rather than reason about.
 #
-# * The bands are `audiobiquad`, not `audiofilters`. A `synthio.Biquad`
+# * The bands use `audiotone.Biquad`. A `synthio.Biquad`
 #   cascade inside `audiofilters.Filter` keeps its state in Q12 sample units
 #   and rounds to nearest with no dither, so the recursion has fixed points:
 #   measured here, a 256-frame DC burst through a LOW_PASS pair holds 2 LSB
 #   for ever at 100 Hz and 8 LSB at 40 Hz, while the same pair on
-#   `audiobiquad.Biquad` reaches exact zero at frame 1895 and 3987. That is
+#   `audiotone.Biquad` reaches exact zero at frame 1895 and 3987. That is
 #   audiodsp#23, and it is the Tier 1 invariant this family is held to first.
 #   The dossier's section 4 mapped the ported node; the palette has had the
 #   float one since Phase 1.
@@ -66,7 +66,7 @@ test file ties its claim sentences to tests.
 #   `crossover_high_hz` reports what was actually applied.
 #
 # Latency: zero, at every setting, and nothing here can add any. The
-# crossover is IIR and the detectors do not look ahead. `audiodynamics` offers
+# crossover is IIR and the detectors do not look ahead. `audiotone.Dynamics` offers
 # a lookahead of up to 50 ms; this class does not expose it, because a
 # multiband's job is the balance between bands and the ceiling belongs to
 # `Limiter`, which is built on that lookahead and reports it.
@@ -122,8 +122,8 @@ test file ties its claim sentences to tests.
 #
 # Two or three bands, each with its own compressor, summed back flat.
 #
-# `audiodsp` tier: `audiobiquad` for a crossover whose tail reaches exact
-# zero, `audiodynamics` for the per-band detectors, `audioroute` for the
+# `audiodsp` tier: `audiotone.Biquad` for a crossover whose tail reaches exact
+# zero, `audiotone.Dynamics` for the detectors, `audioutility.Splitter` for the
 # fan-out.
 #
 # What it is for. One compressor on a full mix is a compressor the bass
@@ -195,17 +195,13 @@ from array import array
 from . import _component
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:      # a stock CircuitPython board, or an old audiodsp
-    audiobiquad = None
+    audiotone = None
 try:
-    import audiodynamics
+    import audioutility
 except ImportError:
-    audiodynamics = None
-try:
-    import audioroute
-except ImportError:
-    audioroute = None
+    audioutility = None
 
 import audiocore
 import audiofilters
@@ -223,7 +219,7 @@ _BUTTERWORTH_Q = 0.7071067811865475
 MIN_CROSSOVER_RATIO = 8.0
 
 #: The tail of one LR4 half, in periods of its corner frequency, measured on
-#: `audiobiquad.Biquad` from a full-scale DC burst to the last non-zero
+#: `audiotone.Biquad` from a full-scale DC burst to the last non-zero
 #: sample. The float state decays geometrically and is flushed to exact zero
 #: below 1e-20, so this is a real number and not an asymptote; the margin
 #: above the measured 2.90 is there because `tail_samples` may be long but
@@ -278,7 +274,7 @@ class MultibandCompressor(_component.Component):
     **Boards.** At three bands its costliest patch was measured at 54 % of a
     block on an ESP32-P4 and 107 % on an ESP32-S3, so the S3 can't keep up.
     Built with `bands=2` it was 34 % and 71 %, so on an S3 build it that
-    way. It needs `audiobiquad`, `audiodynamics` and `audioroute`, so a
+    way. It needs `audiotone` and `audioutility`, so a
     stock CircuitPython board can't run it.
     """
 
@@ -291,7 +287,7 @@ class MultibandCompressor(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiobiquad", "audiodynamics", "audioroute")
+    REQUIRES = ("audiotone", "audioutility")
 
     #: No band's behaviour refers to tempo, so the transport is never read
     #: (dossier App. I, D10).
@@ -398,13 +394,13 @@ class MultibandCompressor(_component.Component):
         self._head = head = self._build_input()
 
         taps = bands + 1
-        #: `reset=False`: `audioroute.Splitter` is a container, not an
+        #: `reset=False`: `audioutility.Splitter` is a container, not an
         #: `audiosample`, and has no `reset_buffer`. After a reset every
         #: cursor is still at `write_pos`, so the audio left in the ring is
         #: behind every reader and is never heard. It does have `deinit()`
         #: since audiodsp#58, and releasing it releases the taps owned below;
         #: on an audiodsp without one, `getattr` skips the call.
-        self._split = self._own(audioroute.Splitter(head, taps=taps),
+        self._split = self._own(audioutility.Splitter(head, taps=taps),
                                 reset=False)
         self._taps = [self._own(self._split.tap(index))
                       for index in range(taps)]
@@ -431,8 +427,8 @@ class MultibandCompressor(_component.Component):
         self._detectors = []
         for band in range(bands):
             chain = self._band_chain(band)
-            detector = self._own(audiodynamics.Dynamics(
-                audiodynamics.DYN_COMPRESS,
+            detector = self._own(audiotone.Dynamics(
+                audiotone.DYN_COMPRESS,
                 sample_rate=rate, channel_count=channels,
                 detector="rms",
                 attack_ms=attack_ms, release_ms=release_ms))
@@ -499,8 +495,8 @@ class MultibandCompressor(_component.Component):
         polarity inversion. One a side is LR2, which does - and which is the
         M2 planted fault, cut at this method.
         """
-        low_pass = audiobiquad.LOW_PASS
-        high_pass = audiobiquad.HIGH_PASS
+        low_pass = audiotone.LOW_PASS
+        high_pass = audiotone.HIGH_PASS
         if band == 0:
             return (low_pass, low_pass)
         if band == self._bands - 1:
@@ -519,7 +515,7 @@ class MultibandCompressor(_component.Component):
         node = self._taps[band + 1]
         built = []
         for mode in modes:
-            section = self._own(audiobiquad.Biquad(
+            section = self._own(audiotone.Biquad(
                 mode=mode, frequency=1000.0, Q=_BUTTERWORTH_Q,
                 sample_rate=self._sample_rate,
                 channel_count=self._channel_count))

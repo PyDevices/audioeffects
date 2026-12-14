@@ -523,5 +523,11 @@
 # object as its file (audiodsp#432) and type stubs. None of it changes what a
 # node renders (`git log b1f8dbf..v0.6.16.dev5 -- src`).
 #
+# Moved to v0.6.21rc2 on 2026-12-14, the first version with audiotone,
+# audiospace, audiovoices, audioutility and audioanalysis in place of the
+# fifteen modules they hold (audiodsp#500). The effects import the new names,
+# so nothing older works. All 45 effects render the same bytes over a second
+# as they did on 0.6.20.
+#
 # <ref> <commit>   -- ref is what CI installs (git+https://...@<ref>)
-v0.6.16.dev5 96f830e995aa3b1ed92d12ab1987d1fb6fbad97d
+v0.6.21rc2 0afb8f7343182f7d9c6ce9a49688193f3b8ae03f

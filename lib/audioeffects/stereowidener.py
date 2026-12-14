@@ -19,12 +19,11 @@ from . import _component
 from .digitaldelay import whole_frames
 
 try:
-    import audioecho
-    import audiomath
     import audiomixer
-    import audioroute
+    import audiospace
+    import audioutility
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = audiomath = audiomixer = audioroute = None
+    audiomixer = audiospace = audioutility = None
 
 
 #: The Delay span, in ms, swept by ratio.
@@ -44,8 +43,8 @@ SLEW = 0.1875
 #: and 0 otherwise. `SIGN` and `NEGATE` build the +1 that cancels it.
 HARD = 32767.0 / 32768.0
 
-#: The two modulators the cancelling branch multiplies by, in
-#: `audiomath.Multiply`'s Q15: 1 turns a sample into the far channel's
+#: The two Q15 modulators for `audioutility.Multiply` in the
+#: cancelling branch. 1 turns a sample into the far channel's
 #: `x >> 15` (-1 below zero, else 0), and -32768 turns that into +1 or 0,
 #: exactly.
 SIGN = 1
@@ -161,7 +160,7 @@ class StereoWidener(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioecho", "audiomath", "audioroute")
+    REQUIRES = ("audiospace", "audioutility")
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -245,28 +244,28 @@ class StereoWidener(_component.Component):
         # The borrowed source's only reader, at Width 1 in Haas and so the
         # source byte for byte: a switch between the characters re-points
         # the output and never skips or repeats a source frame.
-        self._ms = self._own(audioroute.MidSide(
+        self._ms = self._own(audioutility.MidSide(
             self._source, width=1.0, sample_rate=rate, channel_count=2),
             reset=False)
         # A MidSide with no source: one block of zeros per pull, which the
         # voices prime from when they are wired (`_wire`).
-        self._hush = self._own(audioroute.MidSide(
+        self._hush = self._own(audioutility.MidSide(
             width=1.0, sample_rate=rate, channel_count=2), reset=False)
-        self._in = self._own(audioroute.Port(self._hush), reset=False)
+        self._in = self._own(audioutility.Port(self._hush), reset=False)
         # Tap 0 is the lead, tap 1 what the line delays, tap 2 the
         # cancelling branch.
-        self._split = self._own(audioroute.Splitter(self._in, taps=3),
+        self._split = self._own(audioutility.Splitter(self._in, taps=3),
                                 reset=False)
         # The cancelling branch: +1 on each channel whose sample is below
         # zero, else 0. A hard-panned voice at level 1 leaves -1 in its far
         # channel on exactly those samples (`HARD`), and this puts it back.
-        self._sign = self._own(audiomath.Multiply(
+        self._sign = self._own(audioutility.Multiply(
             self._split.tap(2), self._table(SIGN), mix=1.0,
             sample_rate=rate, channel_count=2), reset=False)
-        self._negate = self._own(audiomath.Multiply(
+        self._negate = self._own(audioutility.Multiply(
             self._sign, self._table(NEGATE), mix=1.0,
             sample_rate=rate, channel_count=2), reset=False)
-        self._fix = self._own(audioroute.Splitter(self._negate, taps=2),
+        self._fix = self._own(audioutility.Splitter(self._negate, taps=2),
                               reset=False)
         # What the line delays: the right channel, and an exact zero in the
         # left, so the copy's hard pan has nothing negative to leave there.
@@ -276,10 +275,10 @@ class StereoWidener(_component.Component):
             reset=False)
         # The Mixer's own reset never reaches it, for the reason `_tail`
         # gives.
-        self._fed = self._own(audioroute.MidSide(
+        self._fed = self._own(audioutility.MidSide(
             self._feed, width=1.0, sample_rate=rate, channel_count=2),
             reset=False)
-        self._line = self._own(audioecho.FeedbackDelay(
+        self._line = self._own(audiospace.FeedbackDelay(
             sample_rate=rate, channel_count=2, max_delay_ms=LINE_MS,
             delay_frames=1, feedback=0.0, mix=2.0, damping_hz=0.0,
             cut_hz=0.0, delay_slew=SLEW), reset=self._clear)
@@ -295,7 +294,7 @@ class StereoWidener(_component.Component):
         # `play()` does one) would otherwise reach the Mixer, and
         # CircuitPython's own Mixer handles that differently from
         # audiodsp's, so the interpreters would part ways.
-        self._tail = self._own(audioroute.MidSide(
+        self._tail = self._own(audioutility.MidSide(
             self._mixer, width=1.0, sample_rate=rate, channel_count=2),
             reset=False)
         self._silence = audiocore.RawSample(

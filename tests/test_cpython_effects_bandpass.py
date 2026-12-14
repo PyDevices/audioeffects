@@ -32,8 +32,8 @@ from array import array
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "support"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-import audiobiquad                                              # noqa: E402
 import audiocore                                                # noqa: E402
+import audiotone                                              # noqa: E402
 from audioeffects import bandpass                        # noqa: E402
 
 #: The subject is named directly. `BandPass` has come home to
@@ -265,7 +265,7 @@ class PeakingNumerator(bandpass.BandPass):
     takes: the skirts still look like a band-pass and the peak does not sit
     at unity. It goes through `BandPass._build`, so the red it produces
     passes through the class - which the fault this replaces did not: it
-    built a bare `audiobiquad.Biquad` outside the class entirely (gate audit,
+    built a bare `audiotone.Biquad` outside the class entirely (gate audit,
     T1's ruling).
 
     Unreachable from the surface: no macro and no shipped patch writes a
@@ -273,7 +273,7 @@ class PeakingNumerator(bandpass.BandPass):
     `TierTwo.test_t1_fault_is_not_a_position_of_the_surface`.
     """
 
-    _SECTION = {"mode": audiobiquad.PEAKING_EQ, "gain_db": 1.0}
+    _SECTION = {"mode": audiotone.PEAKING_EQ, "gain_db": 1.0}
 
 
 class WrongWidth(bandpass.BandPass):
@@ -1010,7 +1010,7 @@ class TheTailAfterAMove(unittest.TestCase):
 
 class ThePlayersText(unittest.TestCase):
     def test_construction_needs_audiobiquad(self):
-        self.assertEqual(bandpass.BandPass.REQUIRES, ("audiobiquad",))
+        self.assertEqual(bandpass.BandPass.REQUIRES, ("audiotone",))
         self.assertEqual(kit_player.missing_module_problems(
             bandpass.BandPass, 48000), [])
 
@@ -1022,7 +1022,7 @@ class ThePlayersText(unittest.TestCase):
 
 CLAIMS = (
     ("`BandPass` - the two-pole resonant band-pass, rebuilt on "
-     "`audiobiquad`.",
+     "`audiotone.Biquad`.",
      ("TierTwo.test_t6_matches_the_closed_form_at_the_running_rate",
       "ThePlayersText.test_construction_needs_audiobiquad")),
     ("Width is how wide the band is, and narrowing it changes what gets "

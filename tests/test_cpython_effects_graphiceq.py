@@ -23,7 +23,7 @@ import unittest
 from array import array
 
 import audiocore
-import audiobiquad
+import audiotone
 import audioeffects
 from audioeffects import _component
 from audioeffects import graphiceq
@@ -403,7 +403,7 @@ class TheDetentIsAWire(unittest.TestCase):
 
         audiocomponents#87 gave a BIPOLAR macro a centre detent, so code 64
         is now **exactly 0.000 dB**. A 0 dB section forced to `mix = 1` is
-        byte-identical to a section at `mix = 0` on audiobiquad's transposed
+        byte-identical to a section at `mix = 0` on the `audiotone.Biquad` transposed
         direct form II (audiodsp#64, at the cebb7ca floor) - which is exactly
         why the *previous* fault was retired, one test down. So this one is
         inert at all ten bands too, and asserting it fires would be
@@ -538,7 +538,7 @@ class TheDetentIsAWire(unittest.TestCase):
     def test_the_fault_it_replaced_is_green_on_every_band(self):
         # Kept as the record of why it was replaced, not as evidence. The
         # auditor's reproduction read RED at bands 0-2 and green from 4 up,
-        # at the pack's own probe level. Since audiobiquad's transposed
+        # at the pack's own probe level. Since the `audiotone.Biquad` transposed
         # direct form II (audiodsp#64, at the cebb7ca floor) a flat section
         # forced to mix 1 is bit-transparent at all ten centres, so the old
         # plant could not fail anywhere - which is the case for replacing it,
@@ -593,7 +593,7 @@ class TheDetentIsAWire(unittest.TestCase):
 class TheTailReachesZero(unittest.TestCase):
     def test_silence_in_gives_exact_zero_out(self):
         # The invariant this class was known to fail, at exactly its own
-        # bands. `audiobiquad`'s float state is what changed.
+        # bands. the float state in `audiotone.Biquad` is what changed.
         for label, macros in (
                 ("31.25 Hz at +6", ((0, 95),)),
                 ("all ten at +6", tuple((i, 95) for i in range(BANDS)))):
@@ -695,7 +695,7 @@ class TheClampIsReported(unittest.TestCase):
                         "the top of the bank is railing at 22.05 kHz")
 
     def test_planted_fault_a_centre_the_kernel_moves_and_nobody_reports(self):
-        # The fault of the same kind is *not* railing -- `audiobiquad` does
+        # The fault of the same kind is *not* railing -- `audiotone.Biquad` does
         # not rail, because `audiodsp_filter_f32.c:95-96` clamps `frequency`
         # to 0.4999 x the rate for itself. It is the shape the old class had
         # and section 7 names: the band moves and nothing says so. Asked for
@@ -703,10 +703,10 @@ class TheClampIsReported(unittest.TestCase):
         # `frequency` back as 16000, so the report and the reality have
         # parted while every render still looks fine.
         rate = 22050
-        asked = audiobiquad.Biquad(mode=audiobiquad.HIGH_SHELF,
+        asked = audiotone.Biquad(mode=audiotone.HIGH_SHELF,
                                    frequency=16000.0, Q=0.707, gain_db=12.0,
                                    sample_rate=rate, channel_count=CHANNELS)
-        actual = audiobiquad.Biquad(mode=audiobiquad.HIGH_SHELF,
+        actual = audiotone.Biquad(mode=audiotone.HIGH_SHELF,
                                     frequency=rate * 0.4999, Q=0.707,
                                     gain_db=12.0, sample_rate=rate,
                                     channel_count=CHANNELS)
@@ -768,8 +768,8 @@ class TheJumpDoesNotSlam(unittest.TestCase):
 
     def test_planted_fault_the_jump_taken_on_the_old_curves_state(self):
         # Held to the check's own 2x bar, on a pair that check reads. On the
-        # direct-form I sections this was 5 -> 1 at more than 4x; since
-        # audiobiquad moved to transposed direct form II (audiodsp#64) a jump
+        # direct-form I sections this was 5 -> 1 at more than 4x. With the
+        # transposed direct form II in `audiotone.Biquad` (audiodsp#64), a jump
         # on stale state rings far less, and 2 -> 1 is the pair that still
         # crosses the bar: 12032 against 4424 (2.72x) with the fault planted,
         # 1.32x through the class, measured at the cebb7ca floor.
@@ -863,10 +863,10 @@ class TheSurface(unittest.TestCase):
         effect, _ = build(noise(4096), centres=centres)
         try:
             self.assertEqual(effect.centres, centres)
-            self.assertEqual(effect._sections[9].mode, audiobiquad.HIGH_SHELF)
+            self.assertEqual(effect._sections[9].mode, audiotone.HIGH_SHELF)
             for index in range(BANDS - 1):
                 self.assertEqual(effect._sections[index].mode,
-                                 audiobiquad.PEAKING_EQ)
+                                 audiotone.PEAKING_EQ)
         finally:
             effect.deinit()
 
@@ -1051,21 +1051,21 @@ class TheClaims(unittest.TestCase):
         effect, _ = build(noise(1024))
         try:
             self.assertEqual(effect._sections[9].mode,
-                             audiobiquad.HIGH_SHELF)
+                             audiotone.HIGH_SHELF)
             self.assertTrue(all(effect._sections[i].mode
-                                == audiobiquad.PEAKING_EQ
+                                == audiotone.PEAKING_EQ
                                 for i in range(BANDS - 1)))
         finally:
             effect.deinit()
 
     def test_construction_needs_audiobiquad(self):
-        saved = sys.modules.get("audiobiquad")
-        sys.modules["audiobiquad"] = None
+        saved = sys.modules.get("audiotone")
+        sys.modules["audiotone"] = None
         try:
             with self.assertRaises(ImportError):
                 build(noise(256))
         finally:
-            sys.modules["audiobiquad"] = saved
+            sys.modules["audiotone"] = saved
 
     def test_three_bands_at_six_add_up_past_seven(self):
         data = tone(1000.0, 24000, peak=2000)
@@ -1148,7 +1148,7 @@ CLAIMS = (
       "one_now_holds")),
     ("A mono source gets the same curve.",
      ("TheLevelMacros.test_mono_gets_the_same_curve_on_one_channel",)),
-    ("It needs `audiobiquad`, so a stock CircuitPython board can't run it.",
+    ("It needs `audiotone`, so a stock CircuitPython board can't run it.",
      ("TheClaims.test_construction_needs_audiobiquad",)),
 )
 

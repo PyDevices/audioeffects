@@ -158,7 +158,7 @@ class ConvolutionReverb(_component.Component):
     ) -> None: ...
     @property
     def node(self) -> Any:
-        """The one `audioconvolve.Convolver` this class built."""
+        """The one `audiospace.Convolver` this class built."""
 
     @property
     def measured(self) -> Any:

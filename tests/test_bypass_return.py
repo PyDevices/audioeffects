@@ -28,7 +28,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 sys.path.insert(0, os.path.join(ROOT, "tests", "support"))
 
-import audioroute                                         # noqa: E402
+import audioutility                                         # noqa: E402
 
 import audioeffects                                       # noqa: E402
 import kit_common as kc                                   # noqa: E402
@@ -89,7 +89,7 @@ class MixBackFromZeroPlaysNothingFromBefore(unittest.TestCase):
         self.check(PLAY_HEADS)
 
     def test_a_splitter_head(self):
-        self.assertTrue(hasattr(audioroute.Splitter, "clear"),
+        self.assertTrue(hasattr(audioutility.Splitter, "clear"),
                         "audiodsp below the pin: no Splitter.clear()")
         self.check(SPLIT_HEADS)
 

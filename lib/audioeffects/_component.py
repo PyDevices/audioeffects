@@ -26,9 +26,9 @@ What is different here, and why:
   happened to be last. Every node clears something different:
   `audiofilters.Filter` and `Phaser` clear their own delay buffers and
   biquad states (`audiodsp/src/audiofilters/Filter.c:133-149`);
-  `audioecho.FeedbackDelay` empties its whole line
+  `audiospace.FeedbackDelay` empties its whole line
   (`audioecho/FeedbackDelay.c:233-244`, "everything goes");
-  `audiodynamics.Dynamics` clears its envelopes and its lookahead but lets
+  `audiotone.Dynamics` clears its envelopes and its lookahead but lets
   the sidechain filter's memory and the last reported gain reduction survive
   on purpose (`shared/audiodsp_dynamics.c:281-295`); and `audiomixer`'s
   voices reset their sources recursively
@@ -120,7 +120,7 @@ a desktop, before a single sample is rendered. Measured on `Overdrive`
     _shelf.gain_db     3b4e6980 / 3b4e69a0    0.00314959884 / 0.00314960629
     its a2 coefficient 3f2e8697 / 3f2e8698    0.681741178 / 0.681741238
 
-One ULP of float32 on three of those and 32 on the shelf gain. `audiobiquad`
+One ULP of float32 on three of those and 32 on the shelf gain. `audiotone.Biquad`
 gives bit-identical coefficients from identical settings on all four legs,
 so this is the class's own arithmetic and not the node's.
 
@@ -150,14 +150,14 @@ import audiocore
 #: has no log10. Elsewhere it is math.log10 itself, so results don't move.
 log10 = getattr(math, "log10", None) or (lambda x: math.log(x) / math.log(10.0))
 
-#: `audioroute.Port` -- the pass-through node every Component ends in, so the
+#: `audioutility.Port` -- the pass-through node every Component ends in, so the
 #: object a consumer takes from `.output` is the same object for the life of
 #: the component. `None` where audiodsp is not installed: on a stock
-#: CircuitPython board there is no `audioroute` and no C pump either, and a
+#: CircuitPython board there is no `audioutility` and no C pump either, and a
 #: class there behaves exactly as it did before the port existed. See
 #: `_OutputPort` below for what that costs and where.
 try:
-    from audioroute import Port as PORT
+    from audioutility import Port as PORT
 except (ImportError, AttributeError):        # pragma: no cover - stock board
     PORT = None
 
@@ -219,7 +219,7 @@ def _set_output(effect, node):
         return
     port = getattr(effect, "_port", None)
     if port is None:
-        # No `audioroute`: the port is the node, which is exactly what
+        # No `audioutility`: the port is the node, which is exactly what
         # `_output` has always been.
         effect._port = node if PORT is None else PORT(node)
         return
@@ -280,12 +280,11 @@ def port_target(output):
 STOCK = "stock"
 AUDIODSP = "audiodsp"
 
-#: The audiodsp-own modules, as of the Phase 1 palette. A class whose `TIER`
+#: The native audiodsp modules used by effects. A class whose `TIER`
 #: is `AUDIODSP` names the ones it needs in `REQUIRES`, and every name must be
 #: one of these -- a typo would otherwise buy a tier claim nothing checks.
 AUDIODSP_MODULES = (
-    "audiobiquad", "audioconvolve", "audiodynamics", "audioecho",
-    "audioladder", "audiomath", "audioroute", "audioshaper", "audioverb",
+    "audiospace", "audiotone", "audioutility",
 )
 
 #: The three public macro modes, as `docs/reference/metadata.md` defines them.
@@ -294,7 +293,7 @@ MODES = ("UNIPOLAR", "BIPOLAR", "TOGGLE")
 MAX_MACROS = 16
 MAX_PATCHES = 128
 
-#: How many taps one `audioroute.Splitter` fans out to. The limit lives in
+#: How many taps one `audioutility.Splitter` fans out to. The limit lives in
 #: the C (`AUDIODSP_SPLITTER_MAX_TAPS`, which raises "taps must be 1..4") and
 #: the native modules do not export it, so classes that build parallel
 #: branches count against this mirror rather than a literal 4 apiece.
@@ -362,7 +361,7 @@ def synced_beat(state, last=GOOD_BEAT):
 
 
 def biquad_ring(node):
-    """Frames an `audiobiquad.Biquad` rings for after its input stops, from
+    """Frames an `audiotone.Biquad` rings for after its input stops, from
     any state, as an upper bound, read off the coefficients in force.
 
     With no input the output is a sum of the two poles' powers, p1**n and
@@ -509,7 +508,7 @@ def macro_of(span, value, mode="UNIPOLAR"):
     return int(round(midi_of_position(mode, macro_position(span, value))))
 
 
-#: Frames in one block of `_lazy_silence` (an `audioroute.MidSide` with no
+#: Frames in one block of `_lazy_silence` (an `audioutility.MidSide` with no
 #: source hands out this many per pull).
 _SILENCE_FRAMES = 256
 
@@ -1671,7 +1670,7 @@ class Component:
 
     def _lazy_silence(self):
         """A source that hands one block of zeros per pull and never ends:
-        a width-1 `audioroute.MidSide` with nothing to play (MultiTapDelay's
+        a width-1 `audioutility.MidSide` with nothing to play (MultiTapDelay's
         `_hush`). A two-frame sample would end, and a voice that saw it end
         would stop."""
         silence = getattr(self, "_lazy_zero", None)
@@ -1681,8 +1680,8 @@ class Component:
         if silence is not None and not _named(silence, self._nodes):
             silence = None
         if silence is None:
-            import audioroute
-            silence = self._own(audioroute.MidSide(
+            import audioutility
+            silence = self._own(audioutility.MidSide(
                 width=1.0, sample_rate=self._sample_rate,
                 channel_count=self._channel_count), reset=False)
             self._lazy_zero = silence
@@ -1693,13 +1692,13 @@ class Component:
         side, and return what `audiocore.get_buffer` returns, or None where
         the build has none (CircuitPython's default board builds compile it
         out). There a scratch one-voice Mixer primes from a width-1
-        `audioroute.MidSide` standing on `node`: the voice's `play()` resets
+        `audioutility.MidSide` standing on `node`: the voice's `play()` resets
         the MidSide, which forwards nothing upstream, and takes one block,
         so `node` is pulled once (for blocks of 256 frames or more) and its
         state moves exactly as a `get_buffer` would move it. The block
         itself can't be read back, and the voice is stopped again, so a
         later pull of the scratch Mixer reaches nothing. Returns False
-        where neither way exists (no `audioroute`)."""
+        where neither way exists (no `audioutility`)."""
         pull = getattr(audiocore, "get_buffer", None)
         if pull is not None:
             return unramped_pull(pull, node)
@@ -1712,11 +1711,11 @@ class Component:
             return None
         if scratch is None:
             import audiomixer
-            import audioroute
+            import audioutility
             mixer = self._own(audiomixer.Mixer(
                 voice_count=1, **self._pcm(512 * self._channel_count)),
                 reset=False)
-            shim = self._own(audioroute.MidSide(
+            shim = self._own(audioutility.MidSide(
                 width=1.0, sample_rate=self._sample_rate,
                 channel_count=self._channel_count), reset=False)
             scratch = self._puller = (mixer, shim)
@@ -1880,7 +1879,7 @@ class Component:
         # about to free buffers the pump would otherwise still be reading:
         # releasing the wire stops the pull at the wire, with a published
         # reason, instead of inside a Mixer whose voice buffers have gone.
-        # Where `audioroute` is absent the port IS the tail node and the walk
+        # Where `audioutility` is absent the port IS the tail node and the walk
         # releases it, exactly as before.
         port = self._port
         if PORT is not None and isinstance(port, PORT):

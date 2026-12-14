@@ -26,12 +26,12 @@ test file ties its claim sentences to tests.
 # 100 pF timing capacitor. Tone is the wet voice's reconstruction low-pass,
 # default 3 kHz, far darker than anti-aliasing requires.
 #
-# Portability tier: audiodsp (`REQUIRES = ("audioecho",)`). The stock
+# Portability tier: audiodsp (`REQUIRES = ("audiospace",)`). The stock
 # `audiodelays.Chorus` reads whole-sample taps, moves them once per block, and
 # with `voices=1` emits no delayed voice at all. On a stock CircuitPython
 # board this module imports cleanly and construction raises `ImportError`.
 #
-# Cost: one node. `audioecho.FeedbackDelay` with a shipped `wow_shape`
+# Cost: one node. `audiospace.FeedbackDelay` with a shipped `wow_shape`
 # clock-law table, `feedback=0`, Mix ≤ 1 so the dry stays at unity. Palette
 # row: FeedbackDelay +options (the 256-point table is borrowed by the node,
 # not an extra looping `RawSample` pull). Budget P4 ≤ 9 %, S3 ≤ 15 % of
@@ -63,9 +63,9 @@ import math
 from . import _component
 
 try:
-    import audioecho
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = None
+    audiospace = None
 
 
 #: Line length. Delay 20 ms at Depth 0.35 reaches d_max = 20/(1-0.35) ≈
@@ -176,7 +176,7 @@ class Chorus(_component.Component):
     **Timing.** Latency is zero at every setting: the wet voice's delay is
     the effect, and your own signal comes through on time.
 
-    **On a board.** The class needs audiodsp's `audioecho`, and on a board
+    **On a board.** The class needs audiodsp's `audiospace`, and on a board
     without it construction raises `ImportError`.
     """
 
@@ -186,7 +186,7 @@ class Chorus(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioecho",)
+    REQUIRES = ("audiospace",)
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -230,7 +230,7 @@ class Chorus(_component.Component):
         #: The mean `delay_ms` last written, so a move can glide from it.
         self._delay_written = None
         self._tail = 0
-        self._delay = self._own(audioecho.FeedbackDelay(
+        self._delay = self._own(audiospace.FeedbackDelay(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             max_delay_ms=MAX_DELAY_MS,

@@ -56,7 +56,7 @@ class Limiter(_component.Component):
     Peak off and sits 3 dB lower, and a worst-phase tone driven 6 dB into
     it stays under -0.94 dB even between the samples.
 
-    Latency is the lookahead, and so is the tail. It needs `audiodynamics`,
+    Latency is the lookahead, and so is the tail. It needs `audiotone`,
     so a stock CircuitPython board can't run it.
     """
 

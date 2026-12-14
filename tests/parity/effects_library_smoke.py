@@ -57,7 +57,7 @@ EXTRA_ARGUMENTS = {
 #: RawSample for ever, which is what had kept them fed). It loops through
 #: `audiofilters.Filter`, the house re-blocker, so a class sees 256-frame
 #: blocks rather than the whole array in one `get_buffer`: a whole array
-#: longer than `audioroute.Splitter`'s 8192-frame ring
+#: longer than the 8192-frame ring in `audioutility.Splitter`
 #: (`audiodsp/src/shared/audiodsp_splitter.h:20`) would render silence
 #: through every unguarded Splitter class in the catalogue, the trap
 #: `MultibandCompressor` M5 records. Capping the pull per patch keeps every

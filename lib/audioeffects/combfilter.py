@@ -29,7 +29,7 @@ test file ties its claim sentences to tests.
 # than staying bright to the end. Glide is the tuning knob's own portamento:
 # turn Frequency with Glide up and the comb *bends* to the new note.
 #
-# Portability tier: audiodsp (`REQUIRES = ("audioecho", "audiobiquad")`).
+# Portability tier: audiodsp (`REQUIRES = ("audiospace", "audiotone")`).
 # `audiodelays.Echo` - the only stock delay - quantises its line to whole
 # samples and floors it at its own buffer length, so on the library's standard
 # buffer every frequency from 47 to 880 Hz comes out as the same 46.88 Hz comb
@@ -39,11 +39,11 @@ test file ties its claim sentences to tests.
 # construction raises a clear `ImportError`, so the rest of `eq.py` stays
 # reachable.
 #
-# Cost: two nodes. One `audiobiquad.Biquad` high shelf at a subsonic
-# corner is the Trim, and it sits in front; one `audioecho.FeedbackDelay`
+# Cost: two nodes. One `audiotone.Biquad` high shelf at a subsonic
+# corner is the Trim, and it sits in front; one `audiospace.FeedbackDelay`
 # behind it carries the line, the feedback, the blend, the in-loop damping and
 # the glide. A shelf is the only route to a broadband gain on this palette
-# (`MixerVoice.level` clamps to 0..1 and `audiomath.Multiply` only attenuates).
+# (`MixerVoice.level` clamps to 0..1 and `audioutility.Multiply` only attenuates).
 # Desktop anchor, net of the source pump: 98.8 ns per stereo frame, 0.47 % of
 # the 20 833 ns one has at 48 kHz. The dossier budgets 2 % of that deadline on
 # the ESP32-P4 and 7 % on the S3; the board run in the evidence pack settles it.
@@ -158,13 +158,13 @@ VENDOR = "PyDevices"
 import math
 
 try:
-    import audioecho
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = None                    # `_require_modules` raises for us
+    audiospace = None                    # `_require_modules` raises for us
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:                     # pragma: no cover - a stock board
-    audiobiquad = None
+    audiotone = None
 
 from . import _component
 
@@ -275,7 +275,7 @@ class CombFilter(_component.Component):
     **Patches.** Each patch tunes the comb to a different note. The Effect
     controls page lists what the knobs span and the patches.
 
-    It needs `audioecho` and `audiobiquad`, so a stock CircuitPython board
+    It needs `audiospace` and `audiotone`, so a stock CircuitPython board
     can't run it.
     """
 
@@ -285,7 +285,7 @@ class CombFilter(_component.Component):
     VERSION = '0.0.2'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioecho", "audiobiquad")
+    REQUIRES = ("audiospace", "audiotone")
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -352,12 +352,12 @@ class CombFilter(_component.Component):
         `frequency` is in hertz and every other option is in the units of its
         macro. Nothing here adds latency.
         """
-        self._trim = self._own(audiobiquad.Biquad(
-            mode=audiobiquad.HIGH_SHELF,
+        self._trim = self._own(audiotone.Biquad(
+            mode=audiotone.HIGH_SHELF,
             frequency=self._hz(TRIM_CORNER_HZ), Q=TRIM_Q, gain_db=0.0,
             mix=0.0, sample_rate=self._sample_rate,
             channel_count=self._channel_count))
-        self._comb = self._own(audioecho.FeedbackDelay(
+        self._comb = self._own(audiospace.FeedbackDelay(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             max_delay_ms=MAX_DELAY_MS,

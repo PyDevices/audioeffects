@@ -37,14 +37,14 @@ class's test file ties its claim sentences to tests.
 # what they were, and the table keeps all the resolution it has - it used to
 # reach only 35 % of int16 (audiocomponents#77).
 #
-# **Portability: audiodsp.** `audioshaper.Waveshaper`, `audiobiquad` for the
-# 100 Hz tone points Q15 cannot carry, `audioroute` for the dry split. It
+# **Portability: audiodsp.** `audiotone.Waveshaper`, `audiotone.Biquad` for the
+# 100 Hz tone points Q15 cannot carry, `audioutility.Splitter` for the dry split. It
 # will not import on a stock CircuitPython board.
 #
 # **Cost.** Palette sum at patch 0, x4, Mix 1: **1.684 / 2.928 ms -> 32 % /
 # 55 %** of a 5.333 ms stereo block (dossier section 3). It was 1.584 / 2.759
 # ms until the third fix round added the output pole, which is one more
-# `audiobiquad` section on the clip branch - 0.100 ms on the P4 and 0.169 on
+# `audiotone.Biquad` section on the clip branch - 0.100 ms on the P4 and 0.169 on
 # the S3, from the palette table. **No board has measured the graph with the
 # pole in it.** Lean patch: none.
 # The lean position is the constructor option `oversample=2`, which is
@@ -227,17 +227,13 @@ except ImportError:                                  # pragma: no cover
         return struct.unpack("<f", struct.pack("<f", value))[0]
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:
-    audiobiquad = None
+    audiotone = None
 try:
-    import audioroute
+    import audioutility
 except ImportError:
-    audioroute = None
-try:
-    import audioshaper
-except ImportError:
-    audioshaper = None
+    audioutility = None
 
 
 # S1 component values. 0 dBFS ≡ 1.0 V.
@@ -522,7 +518,7 @@ def _one_pole(freq, park):
 class _MixAsLevel:
     """A filter's `mix` under the name a mixer voice gives its level, so
     `Component._rearm_from` can hold it at the dry and let it walk back
-    with the voices: `audiobiquad.Biquad` walks a `mix` move over 20 ms."""
+    with the voices: `audiotone.Biquad` walks a `mix` move over 20 ms."""
 
     def __init__(self, node):
         self._node = node
@@ -567,8 +563,8 @@ class Overdrive(_component.Component):
     **Levels.** Keep the input under -1 dBFS and the shipped patches stay
     off the rails; anywhere on the panel, keep it under -6 dBFS.
 
-    **On a board.** The class needs audiodsp's `audioshaper`, `audiobiquad`
-    and `audioroute`, and on a board without them construction raises
+    **On a board.** The class needs audiodsp's `audiotone` and
+    `audioutility`, and on a board without them construction raises
     `ImportError`.
     """
 
@@ -581,7 +577,7 @@ class Overdrive(_component.Component):
     VERSION = '0.0.2'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioshaper", "audiobiquad", "audioroute")
+    REQUIRES = ("audiotone", "audioutility")
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -639,14 +635,14 @@ class Overdrive(_component.Component):
                 raise ValueError("oversample must be 1, 2, 4 or 8")
         self._oversample = factor
 
-        # The input adapter is not decoration. `audioroute.Splitter` wants
+        # The input adapter is not decoration. `audioutility.Splitter` wants
         # a source that hands back the palette's own blocks, and a plain
         # `audiocore.RawSample` - which is what an app feeds an effect -
         # hands back its whole array in one `get_buffer`. `MidSide` at
         # width 1.0 is the cheapest node that re-blocks it, and without it
         # the class renders silence from a bare RawSample while passing
         # every test whose probe chunks itself.
-        adapter = audioroute.MidSide(width=1.0, sample_rate=rate,
+        adapter = audioutility.MidSide(width=1.0, sample_rate=rate,
                                      channel_count=channels)
         self._silence = audiocore.RawSample(
             array("h", bytes(2 * 2 * channels)),
@@ -662,26 +658,26 @@ class Overdrive(_component.Component):
             array("h", bytes(2 * DC_QUIET_FRAMES * channels)),
             sample_rate=rate, channel_count=channels)
         adapter.play(self._source)
-        split = audioroute.Splitter(adapter, taps=2)
+        split = audioutility.Splitter(adapter, taps=2)
         dry = split.tap(0)
         tap1 = split.tap(1)
 
-        self._hp = audiobiquad.Biquad(
-            mode=audiobiquad.HIGH_PASS, frequency=720.0, Q=0.15,
+        self._hp = audiotone.Biquad(
+            mode=audiotone.HIGH_PASS, frequency=720.0, Q=0.15,
             sample_rate=rate, channel_count=channels)
-        self._c4 = audiobiquad.Biquad(
-            mode=audiobiquad.LOW_PASS, frequency=6000.0, Q=0.15,
+        self._c4 = audiotone.Biquad(
+            mode=audiotone.LOW_PASS, frequency=6000.0, Q=0.15,
             sample_rate=rate, channel_count=channels)
-        self._shaper = audioshaper.Waveshaper(
+        self._shaper = audiotone.Waveshaper(
             sample_rate=rate, channel_count=channels, curve=CURVE,
             oversample=factor, mix=1.0, pre_gain=1.0, post_gain=1.0,
             bias=0.0, hysteresis=0.0)
         # The output capacitor. It is after the shaper and before the
         # circuit sum, so the dry copy never sees it.
-        self._dc = audiobiquad.Biquad(
-            mode=audiobiquad.HIGH_PASS, frequency=DC_BLOCK_HZ,
+        self._dc = audiotone.Biquad(
+            mode=audiotone.HIGH_PASS, frequency=DC_BLOCK_HZ,
             Q=DC_BLOCK_Q, sample_rate=rate, channel_count=channels)
-        self._trim = audioshaper.Waveshaper(
+        self._trim = audiotone.Waveshaper(
             sample_rate=rate, channel_count=channels, curve=OFFSET_LINE,
             oversample=1, mix=1.0, pre_gain=1.0, post_gain=OFFSET_GAIN,
             bias=0.0, hysteresis=0.0)
@@ -699,8 +695,8 @@ class Overdrive(_component.Component):
 
         circuit = _component.ramp_levels(
             audiomixer.Mixer(voice_count=2, **self._pcm()), rate)
-        self._lp = audiobiquad.Biquad(
-            mode=audiobiquad.LOW_PASS, frequency=TONE_LP_HZ, Q=0.15,
+        self._lp = audiotone.Biquad(
+            mode=audiotone.LOW_PASS, frequency=TONE_LP_HZ, Q=0.15,
             sample_rate=rate, channel_count=channels)
         # The Level stage. One voice, so it is the palette's own Mixer row
         # rather than a second summing point the budget cannot price - and

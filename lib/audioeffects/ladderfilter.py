@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""`LadderFilter` - the Moog transistor ladder, rebuilt on `audioladder`.
+"""`LadderFilter` - the Moog transistor ladder, rebuilt on `audiotone.Ladder`.
 
 The player's text is the class docstring; the `CLAIMS` table in the class's
 test file ties its claim sentences to tests.
@@ -10,13 +10,13 @@ test file ties its claim sentences to tests.
 
 # Design notes.
 #
-# Portability tier: audiodsp (`REQUIRES = ("audioladder",)`). The linear
+# Portability tier: audiodsp (`REQUIRES = ("audiotone",)`). The linear
 # half of this filter is reachable on stock CircuitPython biquads - two of
 # them track the analytic ladder to 0.05 dB at every resonance short of
 # oscillation - but a biquad cascade is linear, so it can never sustain a
 # tone of its own however far the resonance is pushed, and it makes no
 # harmonics for the growl to live in. That gap is not a matter of degree,
-# which is why `audioladder.Ladder` exists.
+# which is why `audiotone.Ladder` exists.
 #
 # Oversample's resampler is a linear interpolation up and a two-tap average
 # down, half a sample of group delay for the pair, which the node reports as
@@ -51,9 +51,9 @@ import math
 from . import _component
 
 try:
-    import audioladder
+    import audiotone
 except ImportError:      # a stock CircuitPython board, or an older audiodsp
-    audioladder = None
+    audiotone = None
 
 
 #: The Resonance at which the loop sustains, and from which `tail_samples`
@@ -186,7 +186,7 @@ class LadderFilter(_component.Component):
     defaults and patches stay off the rails. Drive at its top can still push
     the output onto the rails. Turn Drive, Resonance or your input down.
 
-    **On a board.** The class needs audiodsp's `audioladder`, and on a board
+    **On a board.** The class needs audiodsp's `audiotone`, and on a board
     without it construction raises `ImportError`.
     """
 
@@ -196,7 +196,7 @@ class LadderFilter(_component.Component):
     VERSION = '0.0.2'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioladder",)
+    REQUIRES = ("audiotone",)
 
     #: No tempo-dependent behaviour anywhere in the class, so the transport
     #: is never read (dossier App. I, D10).
@@ -270,7 +270,7 @@ class LadderFilter(_component.Component):
         # (`_component.LEVEL_RAMP_MS`), so a jump does not click. The node's
         # first block plays the settings as they stand, so a new node or a
         # reset one has nothing to walk from.
-        node = audioladder.Ladder(sample_rate=self._sample_rate,
+        node = audiotone.Ladder(sample_rate=self._sample_rate,
                                   channel_count=self._channel_count,
                                   ramp_ms=_component.LEVEL_RAMP_MS)
         node.play(self._source)

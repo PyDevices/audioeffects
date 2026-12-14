@@ -40,7 +40,7 @@ test file ties its claim sentences to tests.
 #
 # Patch 8 is `Phaser - lean`: Drive 0, AllPass only.
 #
-# Portability tier: audiodsp (`REQUIRES = ("audiobiquad", "audioshaper")`).
+# Portability tier: audiodsp (`REQUIRES = ("audiotone",)`).
 # The ported `audiofilters.Phaser` holds a DC residue after silence and will
 # not take feedback 0 (dossier B.1, F.1, F.4). On a stock CircuitPython board
 # this module imports and construction raises `ImportError`.
@@ -73,14 +73,9 @@ import math
 from . import _component
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:                     # pragma: no cover - a stock board
-    audiobiquad = None
-
-try:
-    import audioshaper
-except ImportError:                     # pragma: no cover - a stock board
-    audioshaper = None
+    audiotone = None
 
 import audiofilters
 import synthio
@@ -312,8 +307,8 @@ class Phaser(_component.Component):
     class reports the worst case, 552960 samples, for stages at their
     sharpest.
 
-    **On a board.** The class needs audiodsp's `audiobiquad` and
-    `audioshaper`, and on a board without them construction raises
+    **On a board.** The class needs audiodsp's `audiotone`, and on a
+    board without it construction raises
     `ImportError`.
     """
 
@@ -323,7 +318,7 @@ class Phaser(_component.Component):
     VERSION = '0.0.2'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audiobiquad", "audioshaper")
+    REQUIRES = ("audiotone",)
 
     CAPABILITIES = ("tempo_sync",)
     _SYNC_MACRO = 8
@@ -398,7 +393,7 @@ class Phaser(_component.Component):
             sample_rate=rate_hz, channel_count=channels,
             bits_per_sample=16, samples_signed=True), reset=False)
         self._guard.play(self._source, loop=False)
-        self._shaper = self._own(audioshaper.Waveshaper(
+        self._shaper = self._own(audiotone.Waveshaper(
             sample_rate=rate_hz, channel_count=channels,
             curve=CUBIC_CURVE, oversample=1,
             mix=0.0, pre_gain=1.0, post_gain=CURVE_SCALE))
@@ -443,7 +438,7 @@ class Phaser(_component.Component):
         return nearest
 
     def _install_cascade(self, stages):
-        node = audiobiquad.AllPass(
+        node = audiotone.AllPass(
             stages=int(stages), frequency=self._held_hz, feedback=0.0,
             mix=0.5, sample_rate=self._sample_rate,
             channel_count=self._channel_count)

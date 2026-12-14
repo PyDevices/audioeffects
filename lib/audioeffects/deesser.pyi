@@ -41,8 +41,8 @@ class DeEsser(_component.Component):
     patches.
 
     Latency is zero, and no setting adds any. The tail reaches exact zero
-    within 256 samples. It needs `audiobiquad`, `audiodynamics` and
-    `audioroute`, so a stock CircuitPython board can't run it.
+    within 256 samples. It needs `audiotone` and
+    `audioutility`, so a stock CircuitPython board can't run it.
     """
 
     LAZY_BUILD: bool

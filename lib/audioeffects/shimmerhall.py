@@ -86,17 +86,17 @@ from .tapedelay import tone_excess
 import audioeffects.reverb as _reverb
 
 try:
-    import audioecho
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = None
+    audiospace = None
 try:
     import audiodelays
 except ImportError:                     # pragma: no cover - a stock board
     audiodelays = None
 try:
-    import audioroute
+    import audioutility
 except ImportError:                     # pragma: no cover - a stock board
-    audioroute = None
+    audioutility = None
 try:
     import audiomixer
 except ImportError:                     # pragma: no cover - a stock board
@@ -245,7 +245,7 @@ class ShimmerHall(_component.Component):
     VERSION = '0.1.0'
 
     TIER = _component.AUDIODSP
-    REQUIRES = ("audioroute", "audioecho", "audioverb")
+    REQUIRES = ("audioutility", "audiospace")
 
     CAPABILITIES = ()
     LATENCY_SAMPLES = 0
@@ -354,18 +354,18 @@ class ShimmerHall(_component.Component):
         # The borrowed source's only reader: a width-1 MidSide is the source
         # byte for byte in 256-frame blocks, and it is what Mix 0 hands
         # back, so a move to or from Mix 0 never skips or repeats a frame.
-        self._head = self._own(audioroute.MidSide(
+        self._head = self._own(audioutility.MidSide(
             self._source, width=1.0, sample_rate=rate,
             channel_count=channels), reset=False)
         # A MidSide with no source: one block of zeros per pull, which the
         # shifter and the voices prime from (`_wire`).
-        self._hush = self._own(audioroute.MidSide(
+        self._hush = self._own(audioutility.MidSide(
             width=1.0, sample_rate=rate, channel_count=channels),
             reset=False)
-        self._in = self._own(audioroute.Port(self._hush), reset=False)
+        self._in = self._own(audioutility.Port(self._hush), reset=False)
         # A Splitter's taps are read in step, 256 frames a pull each, so it
         # holds nothing between pulls and is not reset.
-        self._split = self._own(audioroute.Splitter(self._in, taps=2),
+        self._split = self._own(audioutility.Splitter(self._in, taps=2),
                                 reset=False)
         self._dry_tap = self._split.tap(0)
         self._wet_tap = self._split.tap(1)
@@ -374,14 +374,14 @@ class ShimmerHall(_component.Component):
         # so it is played on `_hush` and that block is pulled out at once
         # (`_drain`): the shifter then holds nothing, and whichever of the
         # two characters reads the wet tap reads it in step with the dry.
-        self._shift_in = self._own(audioroute.Port(self._hush), reset=False)
+        self._shift_in = self._own(audioutility.Port(self._hush), reset=False)
         self._shift = self._own(audiodelays.PitchShift(
             semitones=0.0, mix=0.0,
             window=whole_frames(WINDOW_MS, rate) * width,
             overlap=whole_frames(OVERLAP_MS, rate) * width,
             **self._pcm(BLOCK * width)))
         self._shift.play(self._shift_in)
-        self._fd = self._own(audioecho.FeedbackDelay(
+        self._fd = self._own(audiospace.FeedbackDelay(
             sample_rate=rate, channel_count=channels, max_delay_ms=LINE_MS,
             delay_frames=1, feedback=0.0, mix=2.0, damping_hz=0.0,
             cut_hz=0.0, loop_drive=0.0, loop_window_ms=LOOP_WINDOW_MS),
@@ -403,7 +403,7 @@ class ShimmerHall(_component.Component):
         # reset forwards nothing. A host's reset of the output would
         # otherwise reach the Mixer, and CircuitPython's own Mixer handles
         # that differently from audiodsp's.
-        self._tail = self._own(audioroute.MidSide(
+        self._tail = self._own(audioutility.MidSide(
             self._mixer, width=1.0, sample_rate=rate,
             channel_count=channels), reset=False)
         self._silence = audiocore.RawSample(

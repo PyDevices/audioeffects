@@ -26,7 +26,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "support"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-import audiodynamics                                            # noqa: E402
+import audiotone                                            # noqa: E402
 import kit_faults                                               # noqa: E402
 import kit_probes as probes                                     # noqa: E402
 from audioeffects import limiter as rebuilt             # noqa: E402
@@ -122,12 +122,12 @@ class FiniteRatio(rebuilt.Limiter):
         ratio = type(self).BRICKWALL_RATIO
         self._latency = 0
         self._true_peak = bool(true_peak)
-        self._shape = self._own(audiodynamics.Dynamics(
-            audiodynamics.DYN_COMPRESS, sample_rate=self._sample_rate,
+        self._shape = self._own(audiotone.Dynamics(
+            audiotone.DYN_COMPRESS, sample_rate=self._sample_rate,
             channel_count=self._channel_count, ratio=ratio, attack_ms=0.0))
         self._shape.play(self._source)
-        self._catch = self._own(audiodynamics.Dynamics(
-            audiodynamics.DYN_COMPRESS, sample_rate=self._sample_rate,
+        self._catch = self._own(audiotone.Dynamics(
+            audiotone.DYN_COMPRESS, sample_rate=self._sample_rate,
             channel_count=self._channel_count, ratio=ratio, attack_ms=0.0,
             release_ms=5.0))
         self._catch.play(self._shape)
@@ -879,7 +879,7 @@ class TheSurface(unittest.TestCase):
     def test_the_tier_is_declared_and_the_module_is_named(self):
         from audioeffects import _component
         self.assertEqual(rebuilt.Limiter.TIER, _component.AUDIODSP)
-        self.assertEqual(rebuilt.Limiter.REQUIRES, ("audiodynamics",))
+        self.assertEqual(rebuilt.Limiter.REQUIRES, ("audiotone",))
 
     def test_true_peak_on_selects_the_four_times_detector(self):
         # Not the node's older half-band estimate, which does not reach L1.
@@ -891,8 +891,8 @@ class TheSurface(unittest.TestCase):
     def test_the_nodes_are_the_two_the_dossier_names(self):
         effect = build(frames=1024)
         shape, catch = effect._nodes
-        self.assertIsInstance(shape, audiodynamics.Dynamics)
-        self.assertIsInstance(catch, audiodynamics.Dynamics)
+        self.assertIsInstance(shape, audiotone.Dynamics)
+        self.assertIsInstance(catch, audiotone.Dynamics)
         effect.deinit()
 
     def test_patch_index_follows_the_contract(self):
@@ -1178,13 +1178,13 @@ class TheClaims(unittest.TestCase):
         self.assertLess(during, before - 10.0)
 
     def test_construction_needs_audiodynamics(self):
-        saved = sys.modules["audiodynamics"]
-        sys.modules["audiodynamics"] = None
+        saved = sys.modules["audiotone"]
+        sys.modules["audiotone"] = None
         try:
             with self.assertRaises(ImportError):
                 build(frames=1024)
         finally:
-            sys.modules["audiodynamics"] = saved
+            sys.modules["audiotone"] = saved
 
 
 CLAIMS = (
@@ -1264,7 +1264,7 @@ CLAIMS = (
      ("TheClaims.test_the_true_peak_patches_and_the_lean_one",
       "TheTruePeakReserve.test_the_lean_delivery_ceiling_holds_the_same_"
       "true_peak")),
-    ("It needs `audiodynamics`, so a stock CircuitPython board can't run it.",
+    ("It needs `audiotone`, so a stock CircuitPython board can't run it.",
      ("TheClaims.test_construction_needs_audiodynamics",)),
 )
 

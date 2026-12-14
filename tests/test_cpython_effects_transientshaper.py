@@ -120,7 +120,7 @@ class SurfaceTests(unittest.TestCase):
         self.assertEqual(cls.LATENCY_SAMPLES, 0)
         self.assertEqual(cls.TAIL_SAMPLES, 0)
         self.assertEqual(cls.TIER, "audiodsp")
-        self.assertEqual(cls.REQUIRES, ("audiodynamics",))
+        self.assertEqual(cls.REQUIRES, ("audiotone",))
 
     def test_the_class_reads_no_transport(self):
         """`capabilities` is () if and only if the transport is never read,
@@ -299,16 +299,16 @@ class TheClaims(unittest.TestCase):
 
     def test_construction_needs_audiodynamics(self):
         cls = transientshaper.TransientShaper
-        self.assertEqual(cls.REQUIRES, ("audiodynamics",))
-        saved = sys.modules["audiodynamics"]
-        sys.modules["audiodynamics"] = None
+        self.assertEqual(cls.REQUIRES, ("audiotone",))
+        saved = sys.modules["audiotone"]
+        sys.modules["audiotone"] = None
         try:
             pcm, count = tone(-20.0, seconds=0.01)
             with self.assertRaises(ImportError):
                 cls(probes.ArraySource(pcm, rate=RATE, block=256,
                                        channels=2), sample_rate=RATE)
         finally:
-            sys.modules["audiodynamics"] = saved
+            sys.modules["audiotone"] = saved
 
 
 class TheCeiling(unittest.TestCase):

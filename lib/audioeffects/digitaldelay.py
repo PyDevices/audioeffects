@@ -50,7 +50,7 @@ shorter line: Time then stops at that ceiling, and `get_macro(0)` shows
 where it stopped. A constructor Time of 0 is the bottom of its span, and a
 Repeat Tone or Repeat Cut of 0 is that filter out. `reset()` empties the
 line and returns to patch 0. The class reads the host's transport only
-while Sync is on. The class needs audiodsp's `audioecho`, and on a board
+while Sync is on. The class needs audiodsp's `audiospace`, and on a board
 without it construction raises `ImportError`.
 """
 
@@ -62,9 +62,9 @@ from . import _component
 from .chorus import nominal_damping_hz
 
 try:
-    import audioecho
+    import audiospace
 except ImportError:                     # pragma: no cover - a stock board
-    audioecho = None
+    audiospace = None
 
 
 #: The Time map, fixed on every instance (dossier T4): 12.5-800 ms, log.
@@ -341,7 +341,7 @@ class DigitalDelay(_component.Component):
     TIER = _component.AUDIODSP
     #: The exact constructor values a rack's reset puts back with the knobs.
     _KEPT = ('_glide_exact',)
-    REQUIRES = ("audioecho",)
+    REQUIRES = ("audiospace",)
 
     CAPABILITIES = ("tempo_sync",)
     _SYNC_MACRO = SYNC_I
@@ -458,7 +458,7 @@ class DigitalDelay(_component.Component):
         # A Glide left out plays its grid step, so it is not kept exact.
         self._glide_exact = None if seeded[GLIDE_I] else glide_ms
         self._seeding = True
-        self._delay = audioecho.FeedbackDelay(
+        self._delay = audiospace.FeedbackDelay(
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             max_delay_ms=max_time_ms + LINE_HEADROOM_MS,

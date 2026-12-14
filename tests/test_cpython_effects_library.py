@@ -20,7 +20,7 @@ family phase now - `test_cpython_effects_dynamics_eq.py` (phase 2),
 touching nothing else. Phase 4 did exactly that on 2026-09-18: its seven
 classes are all home, so `..._drive.py` is gone and the drive traits are
 read in the seven per-class modules beside it. `test_cpython_convolve_node.py`
-holds the audioconvolve node checks, which belong to the palette.
+holds the `audiospace.Convolver` checks, which belong to the palette.
 
 This is also the first offline coverage the library ever had: half of it is
 built on Dynamics and Splitter, which used to exist only inside a VST

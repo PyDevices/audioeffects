@@ -81,7 +81,7 @@ class LadderFilter(_component.Component):
     defaults and patches stay off the rails. Drive at its top can still push
     the output onto the rails. Turn Drive, Resonance or your input down.
 
-    **On a board.** The class needs audiodsp's `audioladder`, and on a board
+    **On a board.** The class needs audiodsp's `audiotone`, and on a board
     without it construction raises `ImportError`.
     """
 

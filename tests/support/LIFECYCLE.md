@@ -50,7 +50,7 @@ later (6 for Mix).
 - **E8** the source ends part-way through a block (`E8-end`). A native
   source can only run dry by handing back an empty buffer with
   `GET_BUFFER_DONE`, so that is what the matrix does, through an
-  `audioroute.Port` it re-points. Since audiodsp#213 a node takes that as
+  `audioutility.Port` it re-points. Since audiodsp#213 a node takes that as
   the source's end, lets go of it and rings out on silence, so a dry spell
   that carries on afterwards cannot be told from an end; the `E8-dry` event
   that tried is retired.

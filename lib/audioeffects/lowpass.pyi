@@ -39,7 +39,7 @@ class LowPass(_component.Component):
     stay off the rails. Trim at its top can still push the output onto the
     rails.
 
-    **On a board.** The class needs audiodsp's `audiobiquad`, and on a board
+    **On a board.** The class needs audiodsp's `audiotone`, and on a board
     without it construction raises `ImportError`.
     """
 
