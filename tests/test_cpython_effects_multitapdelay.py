@@ -3076,9 +3076,10 @@ for channels in (2, 1):
     effect = MultiTapDelay(source, sample_rate=48000, mix=1.0)
     got = array("h")
     while len(got) < len(data):
-        got.extend(memoryview(audiocore.get_buffer(effect.output)[1]).cast(
-            "h") if hasattr(memoryview, "cast") else
-            audiocore.get_buffer(effect.output)[1])
+        block = audiocore.get_buffer(effect.output)[1]
+        if hasattr(memoryview, "cast"):
+            block = memoryview(bytes(block)).cast("h")
+        got.extend(block)
     lanes = [0, 0]
     worst = 0
     least = 99999

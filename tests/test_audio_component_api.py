@@ -40,6 +40,21 @@ class AudioComponentApiTests(unittest.TestCase):
         self.assertEqual(len(component.output._get_buffer()[1]) %
                          (2 * channels), 0)
 
+    def test_drain_stops_after_one_silent_block(self):
+        mixer = source()
+        self.addCleanup(mixer.deinit)
+        for width in ("B", "h"):
+            with self.subTest(width=width):
+                block = memoryview(bytes(256 * 2 * mixer.channel_count)).cast(width)
+                pulls = []
+
+                def pull(node):
+                    pulls.append(node)
+                    return 1, block
+
+                _component._drain(pull, mixer)
+                self.assertEqual(pulls, [mixer])
+
     def test_discovery_lists_are_stable(self):
         self.assertEqual(audioeffects.ALL,
                          tuple(sorted(audioeffects.ALL)))
@@ -155,7 +170,7 @@ def source_cost(cls, **options):
             _, data = audiocore.get_buffer(effect.output)
             if not len(data):
                 break
-            got += len(data)
+            got += len(bytes(data))
     finally:
         effect.deinit()
     return counter.frames

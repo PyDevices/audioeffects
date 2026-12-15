@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "support"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import audiocore                                            # noqa: E402
+import audioutility                                         # noqa: E402
 import lifecycle                                            # noqa: E402
 import kit_ceiling                                          # noqa: E402
 import kit_faults                                           # noqa: E402
@@ -276,8 +277,8 @@ class _Stepper:
 
     def _get_buffer(self, single_channel_output=False, audio_channel=0):
         self._owner._step()
-        return audiocore.get_buffer(self._owner._delay,
-                                    single_channel_output, audio_channel)
+        return audioutility.get_buffer(
+            self._owner._delay, single_channel_output, audio_channel)
 
 
 class StaircaseTape(TapeDelay):

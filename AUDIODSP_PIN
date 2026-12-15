@@ -529,5 +529,10 @@
 # so nothing older works. All 45 effects render the same bytes over a second
 # as they did on 0.6.20.
 #
+# Moved to v0.6.21rc5 on 2026-12-15, the pre-release with Mixer and Flanger
+# ramps (audiodsp#515), audioutility's byte-block reads, channel selection and
+# status constants (audiodsp#513, #518), and the shared filter, delay and
+# reverb arithmetic (audiodsp#521-#526), which changes no render.
+#
 # <ref> <commit>   -- ref is what CI installs (git+https://...@<ref>)
-v0.6.21rc4 10b3dce68d03c04d02db4f98e40328e34f4d629e
+v0.6.21rc5 6d195907b60d70c1899aa967f6936867b9796f17

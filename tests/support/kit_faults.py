@@ -43,6 +43,7 @@ from audioeffects.lowpass import LowPass
 #: before it can be measured.
 VENDOR = "PyDevices"
 import audiofilters
+import audioutility
 import synthio
 from audioeffects import _component
 # The STATE faults below subclass the delay the package serves.
@@ -79,12 +80,10 @@ class _Node:
             self._source._reset_buffer(single_channel_output, audio_channel)
 
     def _get_buffer(self, single_channel_output=False, audio_channel=0):
-        import audiocore
         if self._source is None:
             return 0, memoryview(b"")
-        result, data = audiocore.get_buffer(self._source,
-                                            single_channel_output,
-                                            audio_channel)
+        result, data = audioutility.get_buffer(
+            self._source, single_channel_output, audio_channel)
         raw = bytes(data)
         if not raw:
             return result, memoryview(raw)

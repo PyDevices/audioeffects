@@ -76,6 +76,11 @@ import math
 from . import _component
 
 try:
+    from audioutility import reset_buffer as _reset_buffer
+except (ImportError, AttributeError):
+    _reset_buffer = None
+
+try:
     import audiospace
 except ImportError:                     # pragma: no cover - a stock board
     audiospace = None
@@ -360,13 +365,14 @@ class Vibrato(_component.Component):
         self._delay.play(self._source)
         orig_reset = getattr(self._delay, "_reset_buffer", None)
         if orig_reset is not None:
+            reset_source = _reset_buffer or audiocore.reset_buffer
+
             def _reset_delay(single_channel_output=False, audio_channel=0,
                              orig=orig_reset):
                 orig(single_channel_output, audio_channel)
                 if self._source is not None:
-                    audiocore.reset_buffer(self._source,
-                                           single_channel_output,
-                                           audio_channel)
+                    reset_source(self._source, single_channel_output,
+                                 audio_channel)
             self._delay._reset_buffer = _reset_delay
         bytes_per_block = BLOCK_FRAMES * self._channel_count * 2
         self._mixer = self._own(

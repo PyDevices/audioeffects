@@ -1562,7 +1562,7 @@ class TheShippedFactorIsPerCharacter(unittest.TestCase):
         for channels in (2, 1):
             effect = build(character="cascade", channels=channels)
             _result, buffer = audiocore.get_buffer(effect._tone_mix)
-            self.assertEqual(len(buffer) // (2 * channels), 256,
+            self.assertEqual(len(bytes(buffer)) // (2 * channels), 256,
                              "%d channel tone mixer" % channels)
             effect.deinit()
 
@@ -1573,7 +1573,7 @@ class TheShippedFactorIsPerCharacter(unittest.TestCase):
         try:
             effect = build(character="cascade")
             _result, buffer = audiocore.get_buffer(effect._tone_mix)
-            frames = len(buffer) // 4
+            frames = len(bytes(buffer)) // 4
             effect.deinit()
         finally:
             rebuilt.MIXER_BUFFER_BYTES = kept

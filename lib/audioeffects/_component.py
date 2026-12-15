@@ -513,7 +513,7 @@ def _drain(pull, mixer):
     total = 0
     for _ in range(64):
         state, data = unramped_pull(pull, mixer)
-        frames = len(data) // (2 * mixer.channel_count) if data else 0
+        frames = len(bytes(data)) // (2 * mixer.channel_count) if data else 0
         if not frames:
             return
         total += frames

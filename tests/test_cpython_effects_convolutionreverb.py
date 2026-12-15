@@ -123,6 +123,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "support"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import audiocore                                            # noqa: E402
+import audioutility                                         # noqa: E402
 import audiospace                                        # noqa: E402
 import kit_faults                                           # noqa: E402
 import kit_probes as probes                                 # noqa: E402
@@ -884,7 +885,7 @@ class _RetryShortSource(_RetrySource):
         for _ in range(8):
             result, data = self.inner._get_buffer(single_channel_output,
                                                   audio_channel)
-            if result != audiocore.GET_BUFFER_ERROR and len(data) >= width:
+            if result != audioutility.GET_BUFFER_ERROR and len(data) >= width:
                 break
         return result, data
 
@@ -918,8 +919,8 @@ class _KeepShortSource(_RetrySource):
         width = 2 * self.channel_count
         if len(data) > width and len(data) % width:
             data += bytes(width - len(data) % width)
-        if result == audiocore.GET_BUFFER_ERROR:
-            result = audiocore.GET_BUFFER_MORE_DATA
+        if result == audioutility.GET_BUFFER_ERROR:
+            result = audioutility.GET_BUFFER_MORE_DATA
         return result, memoryview(data)
 
 
@@ -945,7 +946,7 @@ class _SilentBlock(kit_faults.HiddenGain):
     def _get_buffer(self, single_channel_output=False, audio_channel=0):
         if self.armed:
             self.armed = False
-            return (audiocore.GET_BUFFER_MORE_DATA,
+            return (audioutility.GET_BUFFER_MORE_DATA,
                     memoryview(bytes(256 * 2 * self.channel_count)))
         return kit_faults.HiddenGain._get_buffer(
             self, single_channel_output, audio_channel)
@@ -1524,12 +1525,12 @@ class DryOnce(probes.ArraySource):
         take = self.plan.get(self.calls, self.size)
         if take is None:
             return probes.ArraySource._get_buffer(self)
-        result = audiocore.GET_BUFFER_MORE_DATA
+        result = audioutility.GET_BUFFER_MORE_DATA
         if isinstance(take, tuple):
             kind, take = take
             if kind == "bytes":
                 return result, memoryview(b"\x11" * take)
-            result = audiocore.GET_BUFFER_ERROR
+            result = audioutility.GET_BUFFER_ERROR
         stride = take * self.channel_count * 2
         chunk = bytes(self._pcm[self._position:self._position + stride])
         self._position += len(chunk)

@@ -145,7 +145,7 @@ def render(node, frames, rate, channels=2, **axes):
     got = bytearray()
     want = frames * 2 * channels
     while len(got) < want:
-        _result, data = audiocore.get_buffer(node, False, 0)
+        _result, data = audiocore.get_buffer(node)
         block = bytes(data)
         if not block:
             break
