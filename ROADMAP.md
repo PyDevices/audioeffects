@@ -5,6 +5,8 @@ way on every interpreter and board.
 
 ## Next
 
+- Choose fewer taps for stereo Reverb on boards that can't run the full
+  effect in real time.
 - Control moves that ramp where they still step: the filter corners that
   still jump, then crossfaded patch changes.
   [The policy](docs/how-it-works/control-smoothing.md).
