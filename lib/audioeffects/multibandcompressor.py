@@ -785,5 +785,5 @@ def audiomixer_mixer(rate, channels, voices):
     """Build the summing mixer with level ramps where available."""
     return _component.ramp_levels(
         _component._new_mixer(voice_count=voices, sample_rate=rate,
-                         channel_count=channels, bits_per_sample=16,
-                         samples_signed=True), rate)
+                              channel_count=channels, bits_per_sample=16,
+                              samples_signed=True), rate)

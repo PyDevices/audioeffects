@@ -37,7 +37,7 @@ import audiocore                                          # noqa: E402
 import audiofilters                                       # noqa: E402
 import audiomixer                                         # noqa: E402
 import audiospace                                         # noqa: E402
-import audioutility                                         # noqa: E402
+import audioutility                                       # noqa: E402
 
 import audioeffects                                       # noqa: E402
 from audioeffects import _component                       # noqa: E402
