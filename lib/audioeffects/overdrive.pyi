@@ -61,11 +61,14 @@ DC_SETTLE_BLOCKS: int
 DC_QUIET_FRAMES: int
 
 class _MixAsLevel:
-    """A filter's `mix` under the name a mixer voice gives its level, so
-    `Component._rearm_from` can hold it at the dry and let it walk back
-    with the voices: `audiotone.Biquad` walks a `mix` move over 20 ms."""
+    """A node's `mix` under the name a mixer voice gives its level, so the
+    walk to the dry and back can hold it the way it holds a voice. A Biquad
+    and a Waveshaper walk a `mix` move over 20 ms. The Waveshaper takes its
+    `mix` through `set()` and doesn't hand it back, so the last value set is
+    kept here. Which one a node is gets asked once: a plain attribute
+    assignment would land on a Python-level node without reaching it."""
 
-    def __init__(self, node) -> None: ...
+    def __init__(self, node, level: float = 1.0) -> None: ...
     @property
     def level(self) -> Any: ...
     @level.setter
