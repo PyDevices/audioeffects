@@ -232,7 +232,6 @@ VENDOR = "PyDevices"
 from array import array
 
 import audiocore
-import audiomixer
 
 from . import _component
 
@@ -628,7 +627,7 @@ class Exciter(_component.Component):
             sample_rate=rate, channel_count=channels, curve=CURVE,
             oversample=factor, mix=1.0, pre_gain=1.0, post_gain=1.0,
             bias=0.0, hysteresis=0.0)
-        blend = _component.ramp_levels(audiomixer.Mixer(
+        blend = _component.ramp_levels(_component._new_mixer(
             voice_count=2, **self._pcm(MIXER_BUFFER_BYTES * channels)), rate)
 
         self._hp.play(wet_in)

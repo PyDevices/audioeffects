@@ -541,10 +541,19 @@ def release(node):
 LEVEL_RAMP_MS = 20
 
 
+try:
+    from audioutility import Mixer as _new_mixer
+except (ImportError, AttributeError):
+    # A board without either mixer can still run Flanger.
+    def _new_mixer(**options):
+        import audiomixer
+        return audiomixer.Mixer(**options)
+
+
 def ramp_levels(mixer, sample_rate):
     """Make `mixer`'s level and pan moves ramp over `LEVEL_RAMP_MS`.
 
-    audiodsp's `audiomixer.Mixer` walks a voice from its old level to a new
+    `audioutility.Mixer` walks a voice from its old level to a new
     one over `level_ramp` frames. Without it a level move waits for the
     voice's next zero crossing and lands at once, and two voices crossfading
     (a dry and a wet path) cross zero at different moments, so a jump of Mix
@@ -553,7 +562,7 @@ def ramp_levels(mixer, sample_rate):
     `level_ramp`; there the levels step as before.
 
     Args:
-        mixer: an `audiomixer.Mixer`.
+        mixer: the extended or stock mixer.
         sample_rate: its rate, in Hz.
 
     Returns:

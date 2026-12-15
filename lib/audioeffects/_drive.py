@@ -7,7 +7,6 @@
 from array import array
 
 import audiocore
-import audiomixer
 
 from . import _component
 
@@ -206,7 +205,7 @@ class _Drive(_component.Component):
 
     def _new_mixer(self, voices, buffer_size=2048):
         return _component.ramp_levels(
-            audiomixer.Mixer(voice_count=voices, **self._pcm(buffer_size)),
+            _component._new_mixer(voice_count=voices, **self._pcm(buffer_size)),
             self._sample_rate)
 
     def _open_mixers(self, *mixers):
