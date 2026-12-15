@@ -23,6 +23,7 @@ import math
 import os
 import sys
 import unittest
+import unittest.mock
 from array import array
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "support"))
@@ -763,6 +764,17 @@ class TheSurface(unittest.TestCase):
                 self.assertAlmostEqual(effect._handed["delay_slew"],
                                        law_slew(law_value(GLIDE_I, midi)))
         effect.deinit()
+
+    def test_patch_zero_never_recuts_the_chamber(self):
+        # Applying patch 0 can hide a wrong initial size by cutting the
+        # lines a second time before the first sample plays.
+        with unittest.mock.patch.object(
+                AirSpace._Chamber, "_recut", autospec=True,
+                side_effect=AirSpace._Chamber._recut) as recut:
+            effect = fresh()
+            self.addCleanup(effect.deinit)
+            effect.reset()
+            recut.assert_not_called()
 
     def test_the_chamber_follows(self):
         effect = fresh()

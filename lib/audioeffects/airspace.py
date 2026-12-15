@@ -179,21 +179,6 @@ def slew_of(glide_ms):
     return FULL_RANGE_MS / float(glide_ms)
 
 
-def _chamber_options():
-    """`Reverb`'s constructor options at `CHAMBER_PATCH`'s grid values, so
-    the Tank is cut once, as the chamber, and patch 0 moves no line."""
-    spans = _reverb.Reverb._MACRO_RANGES
-    names = ("decay", "size", "predelay_ms", "diffusion", "damping_hz",
-             "bandwidth_hz", "low_cut_hz", "mod_depth_ms", "mod_rate_hz",
-             "width", "tone_db", "mix")
-    options = {"character": "chamber", "patch": 0}
-    for index, name in zip(range(1, 13), names):
-        mode = _reverb.Reverb.MACRO_MODES.get(index, "UNIPOLAR")
-        position = _component.position_of_midi(mode, CHAMBER_PATCH[index])
-        options[name] = _component.macro_value(spans[index], position)
-    return options
-
-
 class AirSpace(_component.Component):
     """A tape echo sent into a chamber. The module docstring is the
     player's page."""
@@ -327,7 +312,8 @@ class AirSpace(_component.Component):
             mode=audiotone.LOW_PASS, frequency=self._hz(DEFAULTS[TOP_CUT_I]),
             sample_rate=rate, channel_count=channels)
         self._lp.play(self._fd)
-        self._chamber = self._Chamber(self._lp, **_chamber_options())
+        chamber = _reverb._grid_options(CHAMBER_PATCH, character="chamber", patch=0)
+        self._chamber = self._Chamber(self._lp, **chamber)
         self._mixer = _component._new_mixer(
             voice_count=2, buffer_size=BLOCK * channels * 4,
             channel_count=channels, bits_per_sample=16, samples_signed=True,
