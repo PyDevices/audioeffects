@@ -644,7 +644,6 @@ class Distortion(_Drive):
         # tables blended at Asymmetry. It is written in place, never
         # reallocated, and only when the macro moves.
         self._blend = array("h", bytes(2 * len(self._ds1_curve)))
-        self._blend_at = None
         self._install_graph(character >= 0.5)
         self._init_macros(
             (distortion, filt, tone, volume, mix, character, ceiling, boost,
@@ -763,9 +762,8 @@ class Distortion(_Drive):
             self._booster = self._hp(BOOSTER_HZ)
             self._booster.play(wet_in)
             shaper_src = self._booster
-            self._blend_at = None
-            self._curve_volts = self._blend_curve(0.0)[0]
-            curve = self._blend
+            self._curve_key = 0.0
+            curve = self._curve_for(self._curve_key)
             self._gain = None
             self._gbw = None
             self._leg_mix = None
@@ -990,16 +988,14 @@ class Distortion(_Drive):
             # Asymmetry is a table now, not a bias, so the volts its full
             # scale stands for move with it and the headroom split has to
             # see the blended figure.
-            self._curve_volts, changed = self._blend_curve(self.macro(ASYM))
-            if changed:
-                self._shaper.set(curve=self._blend)
+            self._shape(self.macro(ASYM))
         # The tables hold a normalised shape rather than volts
         # (audiocomponents#77), so the character's own full-scale voltage
         # is the second term. It is a constant per character, so Ceiling
         # still scales exactly what it scaled.
         post, level = self._headroom(_f32(ceiling * self._curve_volts),
                                      _f32(mix * volume))
-        self._shaper.set(post_gain=_f32(post))
+        self._shape(post_gain=_f32(post))
         if self._scoop:
             self._push_scoop(level)
         else:
@@ -1081,10 +1077,7 @@ class Distortion(_Drive):
         self._bass_level.set(post_gain=_f32((1.0 + a) / total * LEVEL_GAIN))
         self._treble_level.set(post_gain=_f32(b / total * LEVEL_GAIN))
         boost = _component.db_to_gain(self.macro(BOOST))
-        self._shaper.set(
-            pre_gain=total * boost / V_SCALE,
-            bias=0.0,
-            mix=1.0)
+        self._shape(pre_gain=total * boost / V_SCALE)
         gbw_hz = GBW_HZ / max(total, 1.0)
         f0, q = _fo_lp(self._hz(gbw_hz), self._sample_rate)
         self._gbw.frequency = f0
@@ -1111,15 +1104,15 @@ class Distortion(_Drive):
         if after > 1.0 and after - before > 0.5:
             filt.clear()
 
-    def _blend_curve(self, asymmetry):
+    def _curve_for(self, asymmetry):
         """Mix the two DS-1 tables at `asymmetry`, in place, in integers.
 
         Each table is normalised to its own extreme, so a straight lerp of
         the two would not be a lerp of *volts*: the asymmetric one's full
         scale is 1.220 V against the pair's 0.622. The weights below are
         each table's share of the blended volts, in Q8, so what comes out
-        is the voltage curve the blend asks for and `_blend_volts` is what
-        its full scale stands for. Returns that.
+        is the voltage curve the blend asks for and `_curve_volts` is what
+        its full scale stands for.
 
         Only called when Asymmetry moves - a knob move, not a block - and
         it writes into an array the build already owns.
@@ -1130,8 +1123,7 @@ class Distortion(_Drive):
         # `_headroom` and a board computes it in float32 where a desktop
         # computes it in double (audiocomponents#75).
         volts = _f32(low + (high - low) * asymmetry)
-        if self._blend_at == asymmetry:
-            return volts, False
+        self._curve_volts = volts
         steps = self.ASYM_BLEND_STEPS
         w_high = int(round(steps * asymmetry * high / volts))
         w_low = int(round(steps * (1.0 - asymmetry) * low / volts))
@@ -1145,17 +1137,13 @@ class Distortion(_Drive):
             elif value < -32768:
                 value = -32768
             table[index] = value
-        self._blend_at = asymmetry
-        return volts, True
+        return table
 
     def _push_scoop(self, wet_level):
         pot = self.macro(DIST)
         dist_gain = 1.0 + pot * (100000.0 / 4700.0)
         boost = _component.db_to_gain(self.macro(BOOST))
-        self._shaper.set(
-            pre_gain=dist_gain * boost / V_SCALE,
-            bias=0.0,
-            mix=1.0)
+        self._shape(pre_gain=dist_gain * boost / V_SCALE)
         tone = 0.5 * (self.macro(TONE) + 1.0)
         self._tone_lo.level = (1.0 - tone) * wet_level
         self._tone_hi.level = tone * wet_level

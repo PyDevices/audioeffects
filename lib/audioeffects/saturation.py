@@ -826,8 +826,7 @@ class Saturation(_LeanDrive):
         # the split's wet tap twice and leaves the dry one a block behind.
         self._quiet = self._own(self._zeros(CHARGE_FRAMES), reset=False)
         self._shaper_head = head
-        self._shaper.play(self._quiet)
-        self._lean = self._lean_shaper(self._table)
+        self._pair = self._prime_shapers(self._table)
         head = self._shaper
 
         if character == "console":
@@ -910,8 +909,10 @@ class Saturation(_LeanDrive):
         return False
 
     def _fold_bias(self):
-        """Fill `self._table` with the curve as a Bias of `self._bias`
-        reads it, less what that answers silence with.
+        self._shape(self._bias)
+
+    def _curve_for(self, bias):
+        """Shift the curve by Bias and subtract its response to silence.
 
         The node's input `u` (after `pre_gain`) reads the curve at
         `span * u + bias`, `span = 1 + |bias|`, so the table still covers
@@ -928,7 +929,7 @@ class Saturation(_LeanDrive):
         table = self._table
         last = len(curve) - 1
         mid = last // 2
-        shift = int(round(self._bias * mid * BIAS_STEPS))
+        shift = int(round(bias * mid * BIAS_STEPS))
         widen = shift if shift >= 0 else -shift
         unit = mid * BIAS_STEPS
         step = unit + widen
@@ -951,9 +952,7 @@ class Saturation(_LeanDrive):
                 table[index] = curve[index]
             self._table_gain = 1.0
             self._span = 1.0
-            for shaper in self._shapers():
-                shaper.set(curve=table)
-            return
+            return table
         rest = at(mid)
         values = [at(index) - rest for index in range(last + 1)]
         peak = 0
@@ -975,8 +974,7 @@ class Saturation(_LeanDrive):
                 table[index] = values[index]
             self._table_gain = 1.0
         self._span = step / unit
-        for shaper in self._shapers():
-            shaper.set(curve=table)
+        return table
 
     def _attach(self):
         """Hand the mixer its real sources, once and not before they are
@@ -1067,9 +1065,7 @@ class Saturation(_LeanDrive):
     def _shapers(self):
         """Both waveshapers, so a patch change cannot land on a node that
         missed a knob."""
-        if self._lean is None:
-            return (self._shaper,)
-        return (self._shaper, self._lean)
+        return self._pair
 
     def _apply_macro(self, index, position):
         value = _component.macro_value(self._MACRO_RANGES[index], position)
@@ -1135,8 +1131,7 @@ class Saturation(_LeanDrive):
             back_in = (value > 0.0 and self._hysteresis <= 0.0
                        and not self._constructing)
             self._hysteresis = value
-            for shaper in self._shapers():
-                shaper.set(hysteresis=value)
+            self._shape(hysteresis=value)
             if back_in:
                 # Hysteresis back in: the node skips its play operator
                 # outright while Hysteresis is 0, so the operator's position
@@ -1148,22 +1143,6 @@ class Saturation(_LeanDrive):
                 # table the centre is zero at every Bias, so there is no
                 # offset to climb back to and nothing to re-charge.
                 self._clear_nodes(only=self._shapers())
-
-    def _curve_at(self, x):
-        """The table the shapers read at `x`, interpolated the way the node
-        interpolates."""
-        table = self._table
-        last = len(table) - 1
-        if x <= -1.0:
-            return float(table[0])
-        if x >= 1.0:
-            return float(table[last])
-        position = (x + 1.0) * 0.5 * last
-        index = int(position)
-        if index >= last:
-            return float(table[last])
-        step = table[index + 1] - table[index]
-        return table[index] + step * (position - index)
 
     def _reach(self, pre):
         """How much of full scale the node's own output takes, before
@@ -1221,8 +1200,7 @@ class Saturation(_LeanDrive):
             post = post * move
         else:
             self._wet_head = 1.0
-        for shaper in self._shapers():
-            shaper.set(pre_gain=pre, post_gain=post)
+        self._shape(pre_gain=pre, post_gain=post)
         self._post = post
         self._push_mix()
 

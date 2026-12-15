@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Build and prime the signal paths shared by the drive effects."""
+"""Shape the drive effects with one or two table-driven clippers."""
 
 from array import array
 
@@ -161,6 +161,49 @@ class _Drive(_component.Component):
             curve=curve, oversample=oversample, pre_gain=1.0,
             post_gain=post_gain, mix=1.0, bias=0.0, hysteresis=0.0)
 
+    _lean = None
+    _cascade = None
+    _curve_key = None
+
+    def _shape(self, key=None, **settings):
+        """Shape the signal with a fixed or variable transfer curve.
+
+        Fixed curves stay on the node. For a variable curve the effect
+        supplies a key and builds its table only when that key changes.
+        Leave unmentioned controls alone so a gain move preserves the
+        play operator and any level ramp already in flight.
+        """
+        if key is not None and key != self._curve_key:
+            settings["curve"] = self._curve_for(key)
+        if not settings:
+            return
+        self._shaper.set(**settings)
+        # A lean clipper replaces the first one, so both need every move.
+        # A second clipper in series shares only its operating point.
+        if self._lean is not None:
+            self._lean.set(**settings)
+        elif self._cascade is not None and "bias" in settings:
+            self._cascade.set(bias=settings["bias"])
+        if key is not None:
+            self._curve_key = key
+
+    def _curve_at(self, x, weighted=False):
+        """Read the active table at a normalised input, including the rails."""
+        table = self._table
+        last = len(table) - 1
+        if x <= -1.0:
+            return float(table[0])
+        position = (x + 1.0) * 0.5 * last
+        index = int(position)
+        if index >= last:
+            return float(table[last])
+        part = position - index
+        low, high = table[index], table[index + 1]
+        # Keep the order of rounding used to cancel the DC offset.
+        if weighted:
+            return low * (1.0 - part) + high * part
+        return low + (high - low) * part
+
     def _new_mixer(self, voices, buffer_size=2048):
         return _component.ramp_levels(
             audiomixer.Mixer(voice_count=voices, **self._pcm(buffer_size)),
@@ -211,17 +254,20 @@ class _LeanDrive(_Drive):
     def _tone_section(self, mode, hz, q):
         return self._own(self._biquad(mode, self._hz(hz), q))
 
-    def _lean_shaper(self, curve, post_gain=1.0):
+    def _prime_shapers(self, curve, post_gain=1.0):
+        # Start both on silence. Playing the input here would take a
+        # block before the output pole has settled.
+        self._shaper.play(self._quiet)
         # `oversample` is a construction key the node will not take from
         # `set()`, so the only way a patch can change the factor is to own a
         # second node and re-route to it. Nothing pulls this one until the
         # lean patch does, and a node nobody pulls costs nothing per block.
         if self._lean_oversample < self._oversample:
-            node = self._own(self._new_shaper(
+            self._lean = self._own(self._new_shaper(
                 curve, self._lean_oversample, post_gain))
-            node.play(self._quiet)
-            return node
-        return None
+            self._lean.play(self._quiet)
+            return (self._shaper, self._lean)
+        return (self._shaper,)
 
     def _apply_positions(self, positions, patch_index):
         _component.Component._apply_positions(self, positions, patch_index)
