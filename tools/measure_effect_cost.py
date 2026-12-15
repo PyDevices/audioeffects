@@ -47,7 +47,7 @@ own block. At 48 kHz one such block is 5.333 ms of audio: a target must beat
 
 Every run also measures the probe source ALONE as a control, on a freshly
 built chain, and prints the difference. That matters because the harness is
-not free: `audiocore.get_buffer` copies each block into a fresh allocation,
+not free: `audioutility.get_buffer` copies each block into a fresh allocation,
 and the source is a `Mixer` doing real per-sample work. The control is the
 floor the target is standing on; `marginal` is what the target itself added.
 Read the marginal column when comparing two nodes, and the rt column when
@@ -108,6 +108,7 @@ import time
 from array import array
 
 import audiocore
+import audioutility
 import audiomixer
 
 SAMPLE_RATE = 48000
@@ -1232,8 +1233,8 @@ def _warm(output, extras, want_digest, blocks=DIGEST_BLOCKS, watch=None):
     start = _ticks_us()
     while frames < wanted:
         for extra in extras:
-            audiocore.get_buffer(extra)
-        result, buffer = audiocore.get_buffer(output)
+            audioutility.get_buffer(extra)
+        result, buffer = audioutility.get_buffer(output)
         if buffer is None:
             raise RuntimeError(
                 "get_buffer returned no data (result %s) after %d pulls"
@@ -1279,8 +1280,8 @@ def _timed(output, extras):
         start = _ticks_us()
         for _ in range(per_segment):
             for extra in extras:
-                audiocore.get_buffer(extra)
-            _result, buffer = audiocore.get_buffer(output)
+                audioutility.get_buffer(extra)
+            _result, buffer = audioutility.get_buffer(output)
             frames += len(buffer) // BYTES_PER_FRAME
         segment = _seconds_since(start)
         spent += segment

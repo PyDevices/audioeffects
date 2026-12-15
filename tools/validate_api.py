@@ -54,7 +54,8 @@ def _check(component, label):
         raise ValueError("%s has the wrong channel count" % label)
     if component.patch_index != 0:
         raise ValueError("%s did not start on patch 0" % label)
-    result, data = audiocore.get_buffer(component.output, False, 0)
+    result, data = audiocore.get_buffer(component.output)
+    data = bytes(data)
     if len(data) == 0 or len(data) % (2 * component.channel_count):
         raise ValueError("%s returned malformed audio" % label)
     labels = getattr(component, "macro_labels", None)

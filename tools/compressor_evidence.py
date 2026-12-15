@@ -23,6 +23,7 @@ import math
 import sys
 
 import audiocore
+import audioutility
 from audioeffects.compressor import Compressor
 
 #: `Compressor` has come home to `audioeffects/compressor.py`. This probe
@@ -121,17 +122,13 @@ def pcm(node, frames, channels=CHANNELS):
     # frame 0, which is what every measurement here needs.
     out = bytearray()
     want = frames * channels * 2
-    # `GET_BUFFER_ERROR` is a CPython-target name; MicroPython's audiocore
-    # exports the three functions and no constants, so the loop reads the
-    # result numerically (0 = more data, 1 = finished, 2 = error) the way
-    # `tests/parity/effects_library_smoke.py:58` does.
     while len(out) < want:
         result, block = audiocore.get_buffer(node)
         data = bytes(block)
         if not data:
             break
         out.extend(data)
-        if int(result) >= 2:
+        if result == audioutility.GET_BUFFER_ERROR:
             break
     return bytes(out[:want])
 
@@ -1536,7 +1533,7 @@ def _alloc_over(node, pulls, mode):
     before = _alloc_now(mode)
     heard = 0
     for _ in range(pulls):
-        _result, block = audiocore.get_buffer(node)
+        _result, block = audioutility.get_buffer(node)
         for offset in range(0, min(len(block), 32)):
             if block[offset]:
                 heard += 1

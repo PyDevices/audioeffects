@@ -149,7 +149,7 @@ def render(cls, data, settings):
     out = array.array("h")
     got = 0
     while got < frames:
-        _result, buffer = audiocore.get_buffer(effect.output, False, 0)
+        _result, buffer = audiocore.get_buffer(effect.output)
         chunk = bytes(buffer)
         if not chunk:
             break
@@ -483,7 +483,7 @@ class TheClaims(unittest.TestCase):
         frames = len(quiet) // CHANNELS
         out = array.array("h")
         while len(out) < frames * CHANNELS:
-            chunk = bytes(audiocore.get_buffer(effect.output, False, 0)[1])
+            chunk = bytes(audiocore.get_buffer(effect.output)[1])
             if not chunk:
                 break
             out.frombytes(chunk)

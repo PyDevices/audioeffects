@@ -149,7 +149,7 @@ class _LeakyTap(audiocore._AudioSample if hasattr(audiocore, "_AudioSample")
         audiocore.reset_buffer(self._source)
 
     def _get_buffer(self, single_channel_output=False, audio_channel=0):
-        result, data = audiocore.get_buffer(self._source, False, 0)
+        result, data = audiocore.get_buffer(self._source)
         values = array.array("h")
         values.extend(memoryview(bytes(data)).cast("h"))
         for index in range(len(values)):

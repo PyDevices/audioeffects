@@ -13,6 +13,8 @@ row it is measured beside without importing anything to do it.
 import os
 import sys
 import unittest
+from array import array
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -25,6 +27,22 @@ def digest(key):
     value = m._warm(output, extras, True)[0]
     del keep
     return value
+
+
+class FrameCounts(unittest.TestCase):
+    def test_sample_views_do_not_halve_the_frame_count(self):
+        samples = array("h", [100, -100] * m.BLOCK_FRAMES)
+        source = m.audiocore.RawSample(samples, channel_count=2,
+                                       sample_rate=m.SAMPLE_RATE)
+        self.addCleanup(source.deinit)
+        with patch.object(m, "audiocore") as core, patch.object(m, "MIN_WALL_S", 0):
+            core.get_buffer.return_value = (1, memoryview(samples))
+            _, _, frames, pulls, _ = m._warm(source, (), False, blocks=1)
+            with self.subTest(phase="warm"):
+                self.assertEqual((frames, pulls), (m.BLOCK_FRAMES, 1))
+            _, frames, pulls = m._timed(source, ())
+            with self.subTest(phase="timed"):
+                self.assertEqual(frames, pulls * m.BLOCK_FRAMES)
 
 
 class TheNewRows(unittest.TestCase):

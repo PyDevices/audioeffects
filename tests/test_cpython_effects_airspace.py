@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lib"))
 
 import audiocore                                            # noqa: E402
+import audioutility                                         # noqa: E402
 import airspace_plants as plants                            # noqa: E402
 import audioeffects                                         # noqa: E402
 from audioeffects.digitaldelay import laps_to_zero          # noqa: E402
@@ -128,7 +129,7 @@ class Feed:
         self._at += self._stride
         if len(chunk) < self._stride:
             chunk = chunk + array("h", bytes(2 * (self._stride - len(chunk))))
-        return audiocore.GET_BUFFER_MORE_DATA, memoryview(chunk)
+        return audioutility.GET_BUFFER_MORE_DATA, memoryview(chunk)
 
 
 def lcg_noise(frames, channels, rms, seed):

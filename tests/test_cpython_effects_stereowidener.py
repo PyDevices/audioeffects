@@ -42,6 +42,7 @@ except (ImportError, AttributeError, NameError):   # no os.path natively
     pass
 
 import audiocore                                            # noqa: E402
+import audioutility                                         # noqa: E402
 import audiomixer                                           # noqa: E402
 import audiospace                                            # noqa: E402
 from audioeffects import _component                         # noqa: E402
@@ -155,7 +156,7 @@ def pull(effect, frames, moves=None):
         else:
             result, data = audiocore.get_buffer(effect.output)
             out.extend(array("h", bytes(data)))
-            done = result == GET_BUFFER_DONE
+            done = result == audioutility.GET_BUFFER_DONE
         block += 1
     return out[:frames * channels]
 
@@ -509,9 +510,6 @@ def w_mono_cells():
 
 
 SEEDS = tuple(range(1, 9))
-
-#: `audiocore.GET_BUFFER_DONE`, which a native audiocore does not export.
-GET_BUFFER_DONE = getattr(audiocore, "GET_BUFFER_DONE", 0)
 
 
 # --------------------------------------------------------------------------

@@ -133,7 +133,7 @@ class PortabilityTierTests(unittest.TestCase):
                     try:
                         result, data = audiocore.get_buffer(effect.output)
                         self.assertTrue(len(data) > 0)
-                        self.assertEqual(len(data) %
+                        self.assertEqual(len(bytes(data)) %
                                          (2 * effect.channel_count), 0)
                     finally:
                         effect.deinit()

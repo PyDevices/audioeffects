@@ -1378,7 +1378,7 @@ class TheClassHandsBackThePalettesOwnBlock(unittest.TestCase):
             lengths = []
             for _ in range(3):
                 _result, buffer = audiocore.get_buffer(effect.output)
-                lengths.append(len(buffer) // (2 * channels))
+                lengths.append(len(bytes(buffer)) // (2 * channels))
             return lengths
         finally:
             effect.deinit()
