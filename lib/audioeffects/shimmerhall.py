@@ -192,20 +192,6 @@ def _hall_patch():
 HALL_PATCH = _hall_patch()
 
 
-def _hall_options():
-    """`Reverb`'s constructor options at `HALL_PATCH`'s grid values."""
-    spans = _reverb.Reverb._MACRO_RANGES
-    names = ("decay", "size", "predelay_ms", "diffusion", "damping_hz",
-             "bandwidth_hz", "low_cut_hz", "mod_depth_ms", "mod_rate_hz",
-             "width", "tone_db", "mix")
-    options = {"character": "hall"}
-    for index, name in zip(range(1, 13), names):
-        mode = _reverb.Reverb.MACRO_MODES.get(index, "UNIPOLAR")
-        position = _component.position_of_midi(mode, HALL_PATCH[index])
-        options[name] = _component.macro_value(spans[index], position)
-    return options
-
-
 def step_centre_semitones(step):
     """Semitones that put `audiodelays.PitchShift` on `step`: the centre of
     the step, so the node's truncation lands on it at any float width."""
@@ -763,7 +749,7 @@ class ShimmerHall(_component.Component):
         PATCHES = {0: ("Hall", HALL_PATCH)}
 
         def _build(self, patch=None, **options):
-            settings = _hall_options()
+            settings = _reverb._grid_options(HALL_PATCH, character="hall")
             settings.update(options)
             _reverb.Reverb._build(self, patch=patch, **settings)
 

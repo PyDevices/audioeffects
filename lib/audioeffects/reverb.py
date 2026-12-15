@@ -285,6 +285,20 @@ def _between(value, low, high):
     return value
 
 
+def _grid_options(grid, **options):
+    """Start a rack's Tank at its patch settings so loading it needs no recut."""
+    # The rack supplies Character and decides whether to load patch 0.
+    names = ("decay", "size", "predelay_ms", "diffusion", "damping_hz",
+             "bandwidth_hz", "low_cut_hz", "mod_depth_ms", "mod_rate_hz",
+             "width", "tone_db", "mix")
+    spans = Reverb._MACRO_RANGES
+    for index, name in enumerate(names, 1):
+        mode = Reverb.MACRO_MODES.get(index, "UNIPOLAR")
+        position = _component.position_of_midi(mode, grid[index])
+        options[name] = _component.macro_value(spans[index], position)
+    return options
+
+
 class Reverb(_component.Component):
     """Dattorro's network as four machines: an EMT plate that is dense at
     once and darkens as Decay shortens, and a room, chamber and hall that
