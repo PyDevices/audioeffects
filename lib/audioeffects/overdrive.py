@@ -210,30 +210,9 @@ VENDOR = "PyDevices"
 from array import array
 import math
 
-import audiocore
-import audiomixer
-
 from . import _component
-
-try:
-    from audiodsp_util import float32 as _f32
-except ImportError:                                  # pragma: no cover
-    # Without audiodsp_util the rounding still has to happen: a desktop
-    # MicroPython or CircuitPython float is a double, and the identity there
-    # handed the nodes numbers CPython never sees (audiocomponents#152).
-    import struct
-
-    def _f32(value):
-        return struct.unpack("<f", struct.pack("<f", value))[0]
-
-try:
-    import audiotone
-except ImportError:
-    audiotone = None
-try:
-    import audioutility
-except ImportError:
-    audioutility = None
+from ._drive import (_Drive, _MixAsLevel, _f32,
+                     _oversample_factor, _rate_factor, audiotone)
 
 
 # S1 component values. 0 dBFS ≡ 1.0 V.
@@ -465,10 +444,7 @@ def shipped_oversample(sample_rate):
     `ALIAS_DEFAULT_DB` / `ALIAS_PATCH_DB` / `ALIAS_SURFACE_DB` /
     `ALIAS_OVERSAMPLE_COST_DB`.
     """
-    factor = 4
-    while factor < 8 and float(sample_rate) * factor < OVERSAMPLE_FLOOR_HZ:
-        factor *= 2
-    return factor
+    return _rate_factor(sample_rate, OVERSAMPLE_FLOOR_HZ)
 
 
 #: The output capacitor, third fix round. A TS is DC-coupled inside and
@@ -515,24 +491,7 @@ def _one_pole(freq, park):
     return f0, min(MAX_Q, max(MIN_Q, q))
 
 
-class _MixAsLevel:
-    """A filter's `mix` under the name a mixer voice gives its level, so
-    `Component._rearm_from` can hold it at the dry and let it walk back
-    with the voices: `audiotone.Biquad` walks a `mix` move over 20 ms."""
-
-    def __init__(self, node):
-        self._node = node
-
-    @property
-    def level(self):
-        return self._node.mix
-
-    @level.setter
-    def level(self, value):
-        self._node.mix = value
-
-
-class Overdrive(_component.Component):
+class Overdrive(_Drive):
     """A Tube Screamer-shaped overdrive: your note at unity, with a
     high-passed, clipped copy added on top.
 
@@ -625,15 +584,8 @@ class Overdrive(_component.Component):
     def _build(self, drive=DRIVE_DEFAULT, tone=64.0 / 127.0,
                level=LEVEL_DEFAULT, mix=1.0, body=720.0, ceiling=1.0,
                symmetry=0.0, oversample=None, patch=None):
-        rate = self._sample_rate
-        channels = self._channel_count
-        if oversample is None:
-            factor = shipped_oversample(rate)
-        else:
-            factor = int(oversample)
-            if factor not in (1, 2, 4, 8):
-                raise ValueError("oversample must be 1, 2, 4 or 8")
-        self._oversample = factor
+        self._oversample = _oversample_factor(
+            oversample, shipped_oversample, self._sample_rate)
 
         # The input adapter is not decoration. `audioutility.Splitter` wants
         # a source that hands back the palette's own blocks, and a plain
@@ -642,11 +594,7 @@ class Overdrive(_component.Component):
         # width 1.0 is the cheapest node that re-blocks it, and without it
         # the class renders silence from a bare RawSample while passing
         # every test whose probe chunks itself.
-        adapter = audioutility.MidSide(width=1.0, sample_rate=rate,
-                                     channel_count=channels)
-        self._silence = audiocore.RawSample(
-            array("h", bytes(2 * 2 * channels)),
-            sample_rate=rate, channel_count=channels)
+        self._silence = self._zeros()
         # A second zero sample, because a sample plays in one place at a
         # time and `open_level_gates` takes `_silence` for the voices at
         # the very moment `_settle_dc` needs one for the shaper. It is a
@@ -654,33 +602,16 @@ class Overdrive(_component.Component):
         # native `play()` takes **no `loop` argument** - two frames would
         # run out inside the first pull on MicroPython and CircuitPython,
         # where the CPython twin's `loop=True` is not even accepted.
-        self._quiet = audiocore.RawSample(
-            array("h", bytes(2 * DC_QUIET_FRAMES * channels)),
-            sample_rate=rate, channel_count=channels)
-        adapter.play(self._source)
-        split = audioutility.Splitter(adapter, taps=2)
-        dry = split.tap(0)
-        tap1 = split.tap(1)
+        self._quiet = self._zeros(DC_QUIET_FRAMES)
+        adapter, split, dry, tap1 = self._adapted_pair()
 
-        self._hp = audiotone.Biquad(
-            mode=audiotone.HIGH_PASS, frequency=720.0, Q=0.15,
-            sample_rate=rate, channel_count=channels)
-        self._c4 = audiotone.Biquad(
-            mode=audiotone.LOW_PASS, frequency=6000.0, Q=0.15,
-            sample_rate=rate, channel_count=channels)
-        self._shaper = audiotone.Waveshaper(
-            sample_rate=rate, channel_count=channels, curve=CURVE,
-            oversample=factor, mix=1.0, pre_gain=1.0, post_gain=1.0,
-            bias=0.0, hysteresis=0.0)
+        self._hp = self._biquad(audiotone.HIGH_PASS, 720.0, 0.15)
+        self._c4 = self._biquad(audiotone.LOW_PASS, 6000.0, 0.15)
+        self._shaper = self._new_shaper(CURVE, self._oversample)
         # The output capacitor. It is after the shaper and before the
         # circuit sum, so the dry copy never sees it.
-        self._dc = audiotone.Biquad(
-            mode=audiotone.HIGH_PASS, frequency=DC_BLOCK_HZ,
-            Q=DC_BLOCK_Q, sample_rate=rate, channel_count=channels)
-        self._trim = audiotone.Waveshaper(
-            sample_rate=rate, channel_count=channels, curve=OFFSET_LINE,
-            oversample=1, mix=1.0, pre_gain=1.0, post_gain=OFFSET_GAIN,
-            bias=0.0, hysteresis=0.0)
+        self._dc = self._biquad(audiotone.HIGH_PASS, DC_BLOCK_HZ, DC_BLOCK_Q)
+        self._trim = self._new_shaper(OFFSET_LINE, post_gain=OFFSET_GAIN)
         # The clip branch is wired to the split *after* the offset has been
         # settled, below: a `play()` takes a block from whatever it is
         # handed, so re-pointing the shaper at `_c4` once the offset is
@@ -693,24 +624,19 @@ class Overdrive(_component.Component):
         self._trim.play(self._shaper)
         self._dc.play(self._trim)
 
-        circuit = _component.ramp_levels(
-            audiomixer.Mixer(voice_count=2, **self._pcm()), rate)
-        self._lp = audiotone.Biquad(
-            mode=audiotone.LOW_PASS, frequency=TONE_LP_HZ, Q=0.15,
-            sample_rate=rate, channel_count=channels)
+        circuit = self._new_mixer(2)
+        self._lp = self._biquad(audiotone.LOW_PASS, TONE_LP_HZ, 0.15)
         # The Level stage. One voice, so it is the palette's own Mixer row
         # rather than a second summing point the budget cannot price - and
         # the node is built with one, which is what the comment used to
         # claim while asking for two.
-        out = _component.ramp_levels(
-            audiomixer.Mixer(voice_count=1, **self._pcm()), rate)
+        out = self._new_mixer(1)
 
         self._lp.play(circuit)
 
         self._adapter = adapter
         self._split = split
         self._dry = dry
-        self._tap1 = tap1
         self._tap1 = tap1
         self._circuit = circuit
         self._out = out
@@ -748,9 +674,7 @@ class Overdrive(_component.Component):
         if self._clip_bias:
             self._shaper.set(post_gain=0.0)
             self._trim.set(bias=0.0)
-        _component.open_level_gates(
-            circuit, [circuit.voice[0], circuit.voice[1]], self._silence)
-        _component.open_level_gates(out, [out.voice[0]], self._silence)
+        self._open_mixers(circuit, out)
         self._ready = True
         self._prime_if_wet()
         if self._clip_bias:
@@ -807,40 +731,14 @@ class Overdrive(_component.Component):
             return False
         self._dc_charged = bool(self._clip_bias)
         try:
-            for index in range(DC_SETTLE_BLOCKS):
-                # Re-played every pull: `_quiet` is one block long and the
-                # node has no loop. The re-play resets the shaper's
-                # oversampler, which costs a few samples of ramp at the
-                # top of each block and nothing at all to the charge.
-                self._shaper.play(self._quiet)
-                got = self._pull_node(self._dc)
-                if got is False:
-                    break
-                if got is None:
-                    continue
-                _state, data = got
-                if not data:
-                    break
-                # The first block back is the one the pole was holding
-                # before it was handed the offset, so it says nothing
-                # about the new one. Reading it as the answer is how this
-                # charged nothing at all for an afternoon.
-                if index and not any(array("h", bytes(data))):
-                    break
+            self._settle_pole(((self._shaper, self._c4),), self._dc,
+                              DC_SETTLE_BLOCKS)
         finally:
             self._shaper.play(self._c4)
         return True
 
-    def _value(self, index):
-        return _component.macro_value(self._MACRO_RANGES[index],
-                                      self._macros[index])
-
     def _park(self):
         return self._sample_rate * 0.5 * _component.NYQUIST_MARGIN
-
-    def _apply_macro(self, index, position):
-        del position
-        self._refresh()
 
     def _refresh(self):
         plateau = self._value(0)
@@ -907,8 +805,6 @@ class Overdrive(_component.Component):
         # frames, and `_rearm` keeps them (`_source_read_past`).
         self._reset_rearmed(self._prime_if_wet, ("_primed",))
 
-    WALKS_TO_BYPASS = True
-
     def _at_dry(self):
         """What makes the graph the dry alone: the clip branch out of the
         circuit sum, the Tone low-pass out of the way and Level at unity,
@@ -917,19 +813,9 @@ class Overdrive(_component.Component):
                 (_MixAsLevel(self._lp), 0.0), (self._out.voice[0], 1.0))
 
     def _prime_if_wet(self):
-        mix = self._value(3)
+        if not self._wet_ready(self._value(3), self._out):
+            return
         level = self._value(2)
-        if mix <= 0.0:
-            if getattr(self, "_ready", False):
-                # The graph walks to the dry alone, which is the source,
-                # and the bypass takes over once it has landed.
-                for stage, at in self._at_dry():
-                    stage.level = at
-            self._route_around(self._source)
-            return
-        if not getattr(self, "_ready", False):
-            self._output = self._out
-            return
         if self._rejoin():
             # The levels it comes back to, which a graph off a walked
             # bypass walks to from the dry alone.
@@ -939,14 +825,17 @@ class Overdrive(_component.Component):
             self._rearm_from(self._at_dry(), self._rearm)
             return
         if not self._primed:
-            self._play_voice(self._circuit.voice[0], self._dry)
-            self._play_voice(self._circuit.voice[1], self._dc)
-            self._play_voice(self._out.voice[0], self._lp)
-            self._primed = True
+            self._attach()
         self._output = self._out
         self._circuit.voice[0].level = 1.0
         self._circuit.voice[1].level = 1.0
         self._out.voice[0].level = level
+
+    def _attach(self):
+        self._play_voice(self._circuit.voice[0], self._dry)
+        self._play_voice(self._circuit.voice[1], self._dc)
+        self._play_voice(self._out.voice[0], self._lp)
+        self._primed = True
 
     def _rearm(self):
         """Arm a graph Mix 0 left un-pulled, the way `_build` arms it.
@@ -986,15 +875,8 @@ class Overdrive(_component.Component):
         self._lp.play(self._quiet)
         self._pull_node(self._lp)
         self._lp.play(self._circuit)
-        _component.open_level_gates(
-            self._circuit, [self._circuit.voice[0], self._circuit.voice[1]],
-            self._silence)
-        _component.open_level_gates(self._out, [self._out.voice[0]],
-                                    self._silence)
-        self._play_voice(self._circuit.voice[0], self._dry)
-        self._play_voice(self._circuit.voice[1], self._dc)
-        self._play_voice(self._out.voice[0], self._lp)
-        self._primed = True
+        self._open_mixers(self._circuit, self._out)
+        self._attach()
         if self._clip_bias:
             self._shaper.set(post_gain=self._post_gain)
         self._settle_dc()

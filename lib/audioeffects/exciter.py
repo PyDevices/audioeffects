@@ -333,7 +333,7 @@ TRANSIENT_FAST_RELEASE_MS = 8.0
 #: this class **0.537 ms on the P4 and 1.234 ms on the S3** where the
 #: palette prices it at 0.495 / 0.985 — 9 % over on the P4 and **27 % over
 #: on the S3**. `1024 * channel_count` is one pull per block at either
-#: channel count, which is what `Distortion` already does (`_pcm_mixer`),
+#: channel count, which is what `Distortion` already does (`_mixer_node`),
 #: and the three classes that missed their budget on these boards are three
 #: of the four that handed back 128 frames. **The second board pass measured
 #: the 256-frame graph: it is worth 3.4 / 3.5 points on `classic` and

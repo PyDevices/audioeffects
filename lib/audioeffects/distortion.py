@@ -159,31 +159,11 @@ VENDOR = "PyDevices"
 from array import array
 import math
 
-from . import _component
-
-try:
-    import audiotone
-except ImportError:
-    audiotone = None
-
-try:
-    import audioutility
-except ImportError:
-    audioutility = None
-
 import audiocore
-import audiomixer
 
-try:
-    from audiodsp_util import float32 as _f32
-except ImportError:                                  # pragma: no cover
-    # Without audiodsp_util the rounding still has to happen: a desktop
-    # MicroPython or CircuitPython float is a double, and the identity there
-    # handed the nodes numbers CPython never sees (audiocomponents#152).
-    import struct
-
-    def _f32(value):
-        return struct.unpack("<f", struct.pack("<f", value))[0]
+from . import _component
+from ._drive import (_Drive, _f32, _oversample_factor, _rate_factor,
+                     audiotone, audioutility)
 
 
 # BEGIN CURVE RAT_DIODE
@@ -470,10 +450,7 @@ def shipped_oversample(sample_rate):
     1010 Hz from -58.51 to -58.93 dB and 3700 Hz from -48.11 to -48.12 for
     +0.784 / +1.408 ms, which is why it is not taken there.
     """
-    factor = 4
-    while factor < 8 and float(sample_rate) * factor < OVERSAMPLE_FLOOR_HZ:
-        factor *= 2
-    return factor
+    return _rate_factor(sample_rate, OVERSAMPLE_FLOOR_HZ)
 
 DIST, FILT, TONE, VOL, MIX, CHAR, CEIL, BOOST, ASYM, BODY = range(10)
 
@@ -508,7 +485,7 @@ def _fo_hp(frequency, rate):
     return f0, q
 
 
-class Distortion(_component.Component):
+class Distortion(_Drive):
     """A hard-clipping distortion with a pair of pedals inside it: the ProCo
     Rat (`filter`, the default) and Boss's orange distortion (`scoop`).
 
@@ -643,13 +620,10 @@ class Distortion(_component.Component):
             boost = 35.0 if character >= 0.5 else 0.0
         if ceiling is None:
             ceiling = 1.0
-        if oversample is None:
-            self._oversample = (shipped_oversample(self._sample_rate)
-                                if self.OVERSAMPLE == 4 else self.OVERSAMPLE)
-        else:
-            self._oversample = int(oversample)
-        if self._oversample not in (1, 2, 4, 8):
-            raise ValueError("oversample must be 1, 2, 4 or 8")
+        if oversample is None and self.OVERSAMPLE != 4:
+            oversample = self.OVERSAMPLE
+        self._oversample = _oversample_factor(
+            oversample, shipped_oversample, self._sample_rate)
         # The half-band is the only pure delay in the graph: every other
         # node is minimum phase, so what those add is group delay, which
         # `effect_measurements.click` says in as many words is "a real
@@ -671,14 +645,6 @@ class Distortion(_component.Component):
         # reallocated, and only when the macro moves.
         self._blend = array("h", bytes(2 * len(self._ds1_curve)))
         self._blend_at = None
-        n = 256 * self._channel_count
-        self._silence = self._own(
-            audiocore.RawSample(
-                array("h", bytes(2 * n)),
-                sample_rate=self._sample_rate,
-                channel_count=self._channel_count),
-            reset=False)
-        self._wiring = []
         self._install_graph(character >= 0.5)
         self._init_macros(
             (distortion, filt, tone, volume, mix, character, ceiling, boost,
@@ -691,43 +657,17 @@ class Distortion(_component.Component):
         self._check_live()
         return self._latency
 
-    def _pcm_mixer(self, voices):
-        # `Mixer._render_size` is `buffer_size // 2 // 4 * 4` BYTES, so the
-        # stock 1024 renders 128 stereo frames and every mixer in the chain
-        # is pulled twice per 256-frame block - the palette's block, and the
-        # unit every audiodsp node works in. 1024 * channel_count makes one
-        # pull one block at either channel count.
-        return dict(
-            voice_count=voices,
-            buffer_size=1024 * self._channel_count,
-            channel_count=self._channel_count,
-            bits_per_sample=16,
-            samples_signed=True,
-            sample_rate=self._sample_rate)
-
     def _lp(self, frequency):
         f0, q = _fo_lp(self._hz(frequency), self._sample_rate)
-        node = audiotone.Biquad(
-            mode=audiotone.LOW_PASS, frequency=f0, Q=q, mix=1.0,
-            sample_rate=self._sample_rate,
-            channel_count=self._channel_count)
-        return self._own(node)
+        return self._own(self._biquad(audiotone.LOW_PASS, f0, q))
 
     def _hp(self, frequency):
         f0, q = _fo_hp(self._hz(frequency), self._sample_rate)
-        node = audiotone.Biquad(
-            mode=audiotone.HIGH_PASS, frequency=f0, Q=q, mix=1.0,
-            sample_rate=self._sample_rate,
-            channel_count=self._channel_count)
-        return self._own(node)
+        return self._own(self._biquad(audiotone.HIGH_PASS, f0, q))
 
     def _level_node(self, level):
-        node = audiotone.Waveshaper(
-            sample_rate=self._sample_rate,
-            channel_count=self._channel_count,
-            curve=LEVEL_LINE, oversample=1, pre_gain=1.0,
-            post_gain=_f32(level * LEVEL_GAIN), mix=1.0, bias=0.0)
-        return self._own(node)
+        return self._own(self._new_shaper(
+            LEVEL_LINE, post_gain=_f32(level * LEVEL_GAIN)))
 
     def _wire(self, voice, source):
         """Remember what a mixer voice will play. Nothing is attached until
@@ -742,9 +682,7 @@ class Distortion(_component.Component):
     def _connect(self):
         """Open every level gate at the pushed levels, then wire the graph."""
         self._charge_output_cap()
-        for mixer in self._mixers:
-            _component.open_level_gates(
-                mixer, list(mixer.voice), self._silence)
+        self._open_mixers(*self._mixers)
         for voice, source in self._wiring:
             self._play_voice(voice, source)
 
@@ -779,9 +717,9 @@ class Distortion(_component.Component):
         self._shaper.play(self._booster)
 
     def _mixer_node(self, voices=2):
-        node = self._own(
-            _component.ramp_levels(audiomixer.Mixer(**self._pcm_mixer(voices)),
-                                   self._sample_rate), reset=False)
+        # One 256-frame block per pull, including on stereo mixers.
+        node = self._own(self._new_mixer(voices, 1024 * self._channel_count),
+                         reset=False)
         self._mixers.append(node)
         return node
 
@@ -789,16 +727,9 @@ class Distortion(_component.Component):
         self._scoop = bool(scoop)
         self._wiring = []
         self._mixers = []
-        adapter = self._own(audioutility.MidSide(
-            width=1.0, sample_rate=self._sample_rate,
-            channel_count=self._channel_count), reset=False)
-        adapter.play(self._source)
-        self._head = adapter
-        mix_split = self._own(
-            audioutility.Splitter(adapter, taps=2), reset=False)
-        self._head_split = mix_split
-        self._dry_tap = self._own(mix_split.tap(0), reset=False)
-        wet_in = self._own(mix_split.tap(1), reset=False)
+        self._silence = self._own(self._zeros(256), reset=False)
+        self._head = self._own(self._input_adapter(), reset=False)
+        self._head_split, self._dry_tap, wet_in = self._split_pair(self._head)
 
         if not scoop:
             legs = self._own(audioutility.Splitter(wet_in, taps=2), reset=False)
@@ -845,15 +776,7 @@ class Distortion(_component.Component):
         if not scoop:
             self._out_hp = None
 
-        self._shaper = self._own(audiotone.Waveshaper(
-            sample_rate=self._sample_rate,
-            channel_count=self._channel_count,
-            curve=curve,
-            oversample=self._oversample,
-            pre_gain=1.0,
-            post_gain=1.0,
-            mix=1.0,
-            bias=0.0))
+        self._shaper = self._own(self._new_shaper(curve, self._oversample))
         self._shaper.play(shaper_src)
 
         # A Mixer must never be the source of another Mixer's voice.
@@ -926,13 +849,6 @@ class Distortion(_component.Component):
         self._nodes = []
         self._resets = []
         self._deinits = []
-        n = 256 * self._channel_count
-        self._silence = self._own(
-            audiocore.RawSample(
-                array("h", bytes(2 * n)),
-                sample_rate=self._sample_rate,
-                channel_count=self._channel_count),
-            reset=False)
         self._install_graph(scoop)
         self._push()
         if self._constructing:
@@ -997,8 +913,6 @@ class Distortion(_component.Component):
             if release is not None:
                 release()
 
-    WALKS_TO_BYPASS = True
-
     def reset(self):
         """Clear every node and restore patch 0, then arm the graph as
         `_build` does, so a reset is a fresh instance (no block primed
@@ -1028,8 +942,7 @@ class Distortion(_component.Component):
             self._latency = 0
             # The mixer walks to the dry alone, which is the source, and the
             # bypass takes over once it has landed.
-            for voice, level in self._at_dry():
-                voice.level = level
+            self._walk_to_dry()
             self._route_around(self._source)
             return
         # Back off a bypass, the graph behind the mixer has not been pulled

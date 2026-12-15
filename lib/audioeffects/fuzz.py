@@ -259,21 +259,11 @@ test file ties its claim sentences to tests.
 
 VENDOR = "PyDevices"
 
-from array import array
-
-try:
-    import audiotone
-except ImportError:                     # pragma: no cover - a stock board
-    audiotone = None
-try:
-    import audioutility
-except ImportError:
-    audioutility = None
-
 import audiocore
-import audiomixer
 
 from . import _component
+from ._drive import (_LeanDrive, _MixAsLevel, _group_delay_samples,
+                     _oversample_factor, _patch_for, _q15_array, audiotone)
 
 
 # --- BEGIN GERMANIUM_CURVE ---
@@ -535,7 +525,7 @@ CASCADE_OVERSAMPLE = 2
 #: mixer, both tone arms and the dry tap **twice** per 256-frame block —
 #: the palette's block, and the unit every audiodsp node works in.
 #: `1024 * channel_count` is one pull per block at either channel count,
-#: which is what `Distortion` already does (`_pcm_mixer`).
+#: which is what `Distortion` already does (`_mixer_node`).
 MIXER_BUFFER_BYTES = 1024
 
 
@@ -569,70 +559,10 @@ _RANGES = (
 _MODES = ("UNIPOLAR", "UNIPOLAR", "UNIPOLAR", "BIPOLAR",
           "UNIPOLAR", "UNIPOLAR", "BIPOLAR")
 
-
-def _patch(*engineering):
-    return tuple(_component.macro_of(span, value, mode)
-                 for span, mode, value in zip(_RANGES, _MODES, engineering))
+_patch = _patch_for(_RANGES, _MODES)
 
 
-# audiodsp CPython binding documents these; the native MP/CP modules do not
-# export the dict. Same numbers as audiotone.GROUP_DELAY_SAMPLES.
-_GROUP_DELAY_SAMPLES = {1: 0.0, 2: 2.2, 4: 3.3, 8: 3.9}
-
-
-def _q15_array(blob):
-    """int16 Q15 table. CPython has `array.frombytes`; MicroPython 1.29 does not."""
-    out = array("h")
-    frombytes = getattr(out, "frombytes", None)
-    if frombytes is not None:
-        frombytes(blob)
-        return out
-    for index in range(0, len(blob), 2):
-        value = blob[index] | (blob[index + 1] << 8)
-        if value >= 32768:
-            value -= 65536
-        out.append(value)
-    return out
-
-
-def _group_delay_samples(oversample):
-    delay = _GROUP_DELAY_SAMPLES[int(oversample)]
-    return int(round(delay))
-
-
-class _MixAsLevel:
-    """A node's `mix` under the name a mixer voice gives its level, so the
-    walk to the dry and back can hold it the way it holds a voice. A Biquad
-    and a Waveshaper walk a `mix` move over 20 ms. The Waveshaper takes its
-    `mix` through `set()` and doesn't hand it back, so the last value set is
-    kept here. Which one a node is gets asked once: a plain attribute
-    assignment would land on a Python-level node without reaching it."""
-
-    def __init__(self, node, level=1.0):
-        self._node = node
-        self._level = level
-        try:
-            node.mix
-            self._by_set = False
-        except AttributeError:
-            self._by_set = True
-
-    @property
-    def level(self):
-        if self._by_set:
-            return self._level
-        return self._node.mix
-
-    @level.setter
-    def level(self, value):
-        self._level = value
-        if self._by_set:
-            self._node.set(mix=value)
-        else:
-            self._node.mix = value
-
-
-class Fuzz(_component.Component):
+class Fuzz(_LeanDrive):
     """Fuzz Face germanium, or a Ram's Head 1973 Big Muff as `cascade`.
 
     **Character.** `character` picks the pedal when you build it:
@@ -716,6 +646,8 @@ class Fuzz(_component.Component):
         4: "UNIPOLAR", 5: "UNIPOLAR", 6: "BIPOLAR",
     }
     _MACRO_RANGES = _RANGES
+    _MIX = 5
+    _LEAN_PATCH = LEAN_PATCH
     _MACRO_UNITS = {0: "dB", 6: "dB"}
     PATCHES = {
         0: ("Bias centred, fuzz half",
@@ -741,20 +673,13 @@ class Fuzz(_component.Component):
     def _build(self, fuzz_db=36.0, level=1.0, tone=0.5, bias=0.0,
                load=0.0, mix=1.0, tilt_db=0.0, character="germanium",
                oversample=None, patch=None):
-        rate = self._sample_rate
         channels = self._channel_count
         if character not in CHARACTERS:
             raise ValueError("character must be 'germanium' or 'cascade'")
-        if oversample is None:
-            oversample = shipped_oversample(character)
-        oversample = int(oversample)
-        if oversample not in OVERSAMPLES:
-            raise ValueError("oversample must be 1, 2, 4 or 8")
+        oversample = _oversample_factor(oversample, shipped_oversample, character)
         self._character = character
         self._oversample = oversample
-        self._quiet = self._own(audiocore.RawSample(
-            array("h", bytes(2 * CHARGE_FRAMES * channels)),
-            sample_rate=rate, channel_count=channels), reset=False)
+        self._quiet = self._own(self._zeros(CHARGE_FRAMES), reset=False)
         self._charged_bias = None
         self._charge_tap = None
         #: `[(shaper, its real source)]` - what `_charge_output` re-points
@@ -801,15 +726,11 @@ class Fuzz(_component.Component):
             # difference; the fix round then folded all three poles in front
             # of the shaper, which left **nothing blocking the clipper's own
             # offset** (audiocomponents#74, second audit).
-            hp_a = self._own(audiotone.Biquad(
-                mode=audiotone.HIGH_PASS, frequency=self._hz(HP_A_HZ),
-                Q=HP_A_Q, sample_rate=rate, channel_count=channels))
+            hp_a = self._tone_section(audiotone.HIGH_PASS, HP_A_HZ, HP_A_Q)
             hp_a.play(self._source)
             self._head = hp_a
             self._head_consumers = ()
-            hp_b = self._own(audiotone.Biquad(
-                mode=audiotone.HIGH_PASS, frequency=self._hz(HP_B_HZ),
-                Q=HP_B_Q, sample_rate=rate, channel_count=channels))
+            hp_b = self._tone_section(audiotone.HIGH_PASS, HP_B_HZ, HP_B_Q)
             self._hps = [hp_a, hp_b]
 
             # `GERMANIUM_SCALE` is a constant factor of `post_gain`: the
@@ -817,10 +738,8 @@ class Fuzz(_component.Component):
             # int16 (audiocomponents#77), and this puts the collector volts
             # back. Level, Load and Mix ride the node's own `post_gain` and
             # `mix`, so the whole dry/wet blend costs no node at all.
-            shaper = self._own(audiotone.Waveshaper(
-                sample_rate=rate, channel_count=channels,
-                curve=curve_h, oversample=oversample,
-                pre_gain=1.0, post_gain=GERMANIUM_SCALE, mix=1.0, bias=0.0))
+            shaper = self._own(self._new_shaper(
+                curve_h, oversample, GERMANIUM_SCALE))
             # Wired to `_quiet` until `_charge_output` has run: a `play()`
             # takes a block from what it is handed, so pointing the shaper
             # at `hp_a` once the pole is charged costs the caller nothing,
@@ -829,13 +748,8 @@ class Fuzz(_component.Component):
             shaper.play(self._quiet)
             self._charge_wiring.append((shaper, hp_a))
             self._shapers = [shaper]
-            if self._lean_oversample < oversample:
-                self._lean = self._own(audiotone.Waveshaper(
-                    sample_rate=rate, channel_count=channels,
-                    curve=curve_h, oversample=self._lean_oversample,
-                    pre_gain=1.0, post_gain=GERMANIUM_SCALE, mix=1.0,
-                    bias=0.0))
-                self._lean.play(self._quiet)
+            self._lean = self._lean_shaper(curve_h, GERMANIUM_SCALE)
+            if self._lean is not None:
                 self._charge_wiring.append((self._lean, hp_a))
                 self._shapers.append(self._lean)
             hp_b.play(shaper)
@@ -844,32 +758,19 @@ class Fuzz(_component.Component):
         else:
             # `cascade` keeps its input splitter, because its dry leg has to
             # reach the sum *past* a tone stack the wet legs go through.
-            self._split = self._own(
-                audioutility.Splitter(source=self._source, taps=2), reset=False)
+            self._split, self._dry, wet_in = self._split_pair(self._source)
             self._head = self._split
-            self._dry = self._own(self._split.tap(0), reset=False)
-            wet_in = self._own(self._split.tap(1), reset=False)
-            hp_in = self._own(audiotone.Biquad(
-                mode=audiotone.HIGH_PASS, frequency=self._hz(14.0),
-                Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
+            hp_in = self._tone_section(audiotone.HIGH_PASS, 14.0, BUTTER_Q)
             hp_in.play(wet_in)
             self._head_consumers = ((hp_in, wet_in),)
             self._hps.append(hp_in)
-            shaper1 = self._own(audiotone.Waveshaper(
-                sample_rate=rate, channel_count=channels,
-                curve=curve_h, oversample=oversample,
-                pre_gain=1.0, post_gain=1.0, mix=1.0, bias=0.0))
+            shaper1 = self._own(self._new_shaper(curve_h, oversample))
             shaper1.play(self._quiet)
             self._charge_wiring.append((shaper1, hp_in))
-            hp_mid = self._own(audiotone.Biquad(
-                mode=audiotone.HIGH_PASS, frequency=self._hz(31.0),
-                Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
+            hp_mid = self._tone_section(audiotone.HIGH_PASS, 31.0, BUTTER_Q)
             hp_mid.play(shaper1)
             self._hps.append(hp_mid)
-            shaper2 = self._own(audiotone.Waveshaper(
-                sample_rate=rate, channel_count=channels,
-                curve=curve_h, oversample=oversample,
-                pre_gain=1.0, post_gain=1.0, mix=1.0, bias=0.0))
+            shaper2 = self._own(self._new_shaper(curve_h, oversample))
             shaper2.play(hp_mid)
             self._shapers = [shaper1, shaper2]
             # **The output coupling capacitor**, fourth fix round
@@ -884,46 +785,29 @@ class Fuzz(_component.Component):
             # on `cascade` and **0.011 dB at 100 Hz**; what it takes with
             # it is C3's and C4's Bias clauses, restated below and in the
             # pack.
-            self._cascade_out_hp = self._own(audiotone.Biquad(
-                mode=audiotone.HIGH_PASS,
-                frequency=self._hz(CASCADE_OUT_HP_HZ),
-                Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
+            self._cascade_out_hp = self._tone_section(
+                audiotone.HIGH_PASS, CASCADE_OUT_HP_HZ, BUTTER_Q)
             self._cascade_out_hp.play(shaper2)
             self._hps.append(self._cascade_out_hp)
             self._charge_tap = self._cascade_out_hp
-            self._tone_split = self._own(
-                audioutility.Splitter(source=self._cascade_out_hp, taps=2),
-                reset=False)
-            tap_lp = self._own(self._tone_split.tap(0), reset=False)
-            tap_hp = self._own(self._tone_split.tap(1), reset=False)
-            self._tone_lp = self._own(audiotone.Biquad(
-                mode=audiotone.LOW_PASS, frequency=self._hz(TONE_LP_HZ),
-                Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
+            self._tone_split, tap_lp, tap_hp = self._split_pair(self._cascade_out_hp)
+            self._tone_lp = self._tone_section(
+                audiotone.LOW_PASS, TONE_LP_HZ, BUTTER_Q)
             self._tone_lp.play(tap_lp)
-            self._tone_hp = self._own(audiotone.Biquad(
-                mode=audiotone.HIGH_PASS, frequency=self._hz(TONE_HP_HZ),
-                Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
+            self._tone_hp = self._tone_section(
+                audiotone.HIGH_PASS, TONE_HP_HZ, BUTTER_Q)
             self._tone_hp.play(tap_hp)
             # Three voices, one summing point: the two tone arms and the dry
             # leg. The separate Mix mixer and the `MidSide` tail behind it
             # are gone - the tilt stage is the last node either way, so the
             # tail's only reason ("never end on a Mixer") went with them.
             self._tone_mix = self._own(
-                _component.ramp_levels(
-                    audiomixer.Mixer(
-                        voice_count=3,
-                        **self._pcm(MIXER_BUFFER_BYTES * channels)),
-                    self._sample_rate),
+                self._new_mixer(3, MIXER_BUFFER_BYTES * channels),
                 reset=self._reset_mixers)
-            self._silence = self._own(audiocore.RawSample(
-                array("h", [0] * (2 * channels)),
-                sample_rate=rate, channel_count=channels), reset=False)
+            self._silence = self._own(self._zeros(), reset=False)
             head = self._tone_mix
 
-        self._tilt = self._own(audiotone.Biquad(
-            mode=audiotone.HIGH_SHELF, frequency=self._hz(TILT_HZ),
-            Q=BUTTER_Q, gain_db=0.0, sample_rate=rate,
-            channel_count=channels))
+        self._tilt = self._tone_section(audiotone.HIGH_SHELF, TILT_HZ, BUTTER_Q)
         self._tilt.play(head)
         self._output = self._tilt
 
@@ -934,15 +818,7 @@ class Fuzz(_component.Component):
         self._charge_output()
         for node, source in self._charge_wiring:
             node.play(source)
-        if self._tone_mix is not None:
-            _component.open_level_gates(
-                self._tone_mix,
-                [self._tone_mix.voice[0], self._tone_mix.voice[1],
-                 self._tone_mix.voice[2]],
-                self._silence)
-            self._tone_mix.voice[0].play(self._tone_lp)
-            self._tone_mix.voice[1].play(self._tone_hp)
-            self._tone_mix.voice[2].play(self._dry)
+        self._prime_tone()
         self._ready = True
         self._route()
         self._refresh()
@@ -987,21 +863,8 @@ class Fuzz(_component.Component):
         if self._charge_tap is None:
             return False
         self._charged_bias = self._value(3)
-        for index in range(CHARGE_BLOCKS):
-            for node, _source in self._charge_wiring:
-                node.play(self._quiet)
-            got = self._pull_node(self._charge_tap)
-            if got is False:
-                break
-            if got is None:
-                continue
-            _state, data = got
-            if not data:
-                break
-            # The first block back is what the pole was holding before the
-            # shapers were re-pointed, so it says nothing about this offset.
-            if index and not whole and not any(array("h", bytes(data))):
-                break
+        self._settle_pole(self._charge_wiring, self._charge_tap,
+                          CHARGE_BLOCKS, whole)
         if rewire:
             for node, source in self._charge_wiring:
                 node.play(source)
@@ -1009,17 +872,12 @@ class Fuzz(_component.Component):
 
     def _reset_mixers(self):
         audiocore.reset_buffer(self._tone_mix)
+        self._attach_tone()
+
+    def _attach_tone(self):
         self._tone_mix.voice[0].play(self._tone_lp)
         self._tone_mix.voice[1].play(self._tone_hp)
         self._tone_mix.voice[2].play(self._dry)
-
-    def _value(self, index):
-        return _component.macro_value(self._MACRO_RANGES[index],
-                                      self._macros[index])
-
-    def _apply_macro(self, index, position):
-        del index, position
-        self._refresh()
 
     def _refresh(self):
         """Every macro, pushed at once.
@@ -1085,41 +943,17 @@ class Fuzz(_component.Component):
                 self._charge_output(rewire=True)
         self._refresh_output()
 
-    def _refresh_output(self):
-        """Mix 0 is the borrowed source itself, not a path through the graph.
-
-        Nothing rounds on the way, so the wire invariant is exact by
-        construction rather than by luck - which is what the `MidSide` tail
-        stopped being when the pin moved to audiodsp `3388df4` (seven samples
-        of 16384 off by one LSB).
-
-        The way there and back walks. At Mix 0 the graph walks to the
-        source over 20 ms (`_at_dry`), and the port switches to the source
-        itself once the walk has landed; back off Mix 0 the graph comes back
-        as it was built and walks in from the source.
-        """
-        if not self._ready:
-            return
-        if self._value(5) <= 0.0:
-            if not self._constructing:
-                for stage, at in self._at_dry():
-                    stage.level = at
-            self._route_around(self._source)
-            self._latency = 0
+    def _resume_wet(self):
+        if self._rejoin(keep=(self._tone_mix,)):
+            # The head (the first coupling cap, or cascade's Splitter)
+            # drops the source frames it took before the bypass, which
+            # the host has since read past.
+            self._let_go_of_source(self._head, self._source,
+                                   self._head_consumers)
+            self._walk_back_in()
         else:
-            if self._rejoin(keep=(self._tone_mix,)):
-                # The head (the first coupling cap, or cascade's Splitter)
-                # drops the source frames it took before the bypass, which
-                # the host has since read past.
-                self._let_go_of_source(self._head, self._source,
-                                       self._head_consumers)
-                self._walk_back_in()
-            else:
-                self._wet_again()
-            self._output = self._tilt
-            self._latency = self._wet_delay
-
-    WALKS_TO_BYPASS = True
+            self._wet_again()
+        self._output = self._tilt
 
     def _at_dry(self):
         """What makes the graph the source itself, as (stage, level) pairs.
@@ -1230,31 +1064,14 @@ class Fuzz(_component.Component):
         the voices (audiocomponents#113).
         """
         self._charge_output(rewire=True)
+        self._prime_tone()
+
+    def _prime_tone(self):
         if self._tone_mix is not None:
-            _component.open_level_gates(
-                self._tone_mix,
-                [self._tone_mix.voice[0], self._tone_mix.voice[1],
-                 self._tone_mix.voice[2]],
-                self._silence)
-            self._tone_mix.voice[0].play(self._tone_lp)
-            self._tone_mix.voice[1].play(self._tone_hp)
-            self._tone_mix.voice[2].play(self._dry)
+            self._open_mixers(self._tone_mix)
+            self._attach_tone()
 
-    def _apply_positions(self, positions, patch_index):
-        _component.Component._apply_positions(self, positions, patch_index)
-        self._route()
-        self._refresh_output()
-
-    def _route(self):
-        """Patch 8 `Fuzz - lean` is the only pull chain that shapes at ×2
-        instead of the constructor's factor. Nothing else in the graph moves,
-        and the factor it drops is the one number the S3's budget turns on.
-        """
-        if self._lean is None:
-            return
-        lean = self._patch_index == LEAN_PATCH
-        if lean == self._routed_lean:
-            return
+    def _switch_shaper(self, lean, factor):
         self._hps[1].play(self._lean if lean else self._shapers[0])
         self._routed_lean = lean
         # The pole now reads a shaper that has stood idle: cleared and
@@ -1264,13 +1081,7 @@ class Fuzz(_component.Component):
         # the early stop left 1 LSB that surfaced 120 frames on.
         if self._ready and not self._constructing:
             self._charge_output(rewire=True, whole=True)
-        self._wet_delay = _group_delay_samples(
-            self._lean_oversample if lean else self._oversample)
-
-    @property
-    def latency_samples(self):
-        self._check_live()
-        return int(self._latency)
+        self._wet_delay = _group_delay_samples(factor)
 
     @property
     def tail_samples(self):

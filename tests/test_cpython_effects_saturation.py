@@ -1281,10 +1281,19 @@ class DriveCeilingAndLean(unittest.TestCase):
         native Mixer, and a class that asks which interpreter it is on is
         not testing on MicroPython what it tested on CPython
         (audiocomponents#70)."""
-        with open(rebuilt.__file__.replace(".pyc", ".py")) as handle:
-            source = handle.read()
-        self.assertNotIn("implementation", source)
-        self.assertIn('array("h", bytes(2 * 2 * channels))', source)
+        import audiocore
+        from audioeffects import _drive
+
+        for module in (rebuilt, _drive):
+            with open(module.__file__.replace(".pyc", ".py")) as handle:
+                self.assertNotIn("implementation", handle.read())
+        for channels in (1, 2):
+            effect = build(channels=channels)
+            try:
+                _state, data = audiocore.get_buffer(effect._silence)
+                self.assertEqual(bytes(data), bytes(2 * 2 * channels))
+            finally:
+                effect.deinit()
 
 
 class TheClassHandsBackThePalettesOwnBlock(unittest.TestCase):
