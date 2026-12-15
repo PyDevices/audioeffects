@@ -14,6 +14,7 @@ VENDOR = "PyDevices"
 import math
 
 from . import _component
+from ._delay import _SingleDelay
 from .chorus import nominal_damping_hz
 
 # DigitalDelay's tail arithmetic, reused rather than copied: the same node
@@ -120,7 +121,7 @@ def _between(value, low, high):
     return value
 
 
-class SlapbackDelay(_component.Component):
+class SlapbackDelay(_SingleDelay):
     """One tape repeat after the dry, in the same place: the Sun Studio slap.
 
     Your dry signal passes untouched, and one copy of it comes back a moment
@@ -316,19 +317,7 @@ class SlapbackDelay(_component.Component):
             self.program_change(patch)
         self._fresh = False
 
-    def _clear(self):
-        self._delay.clear()
-        self._fresh = True
-
     # -- the maps ------------------------------------------------------
-
-    def _value(self, index):
-        return _component.macro_value(self._MACRO_RANGES[index],
-                                      self._macros[index])
-
-    def _node_time_ms(self, frames):
-        """What the node is handed for a whole-frame Time."""
-        return frames * 1000.0 / self._sample_rate
 
     def _tone_damping(self, position):
         """Macro 3's position -> the node's `damping_hz`: the corner the
@@ -360,20 +349,6 @@ class SlapbackDelay(_component.Component):
             self._time_exact = None
         if not self._deferred:
             self._refresh()
-
-    def _apply_positions(self, positions, patch_index):
-        """Apply a patch (or a rack's restore) whole, then refresh the node once."""
-        self._deferred = True
-        try:
-            _component.Component._apply_positions(self, positions,
-                                                  patch_index)
-        finally:
-            self._deferred = False
-        self._refresh()
-
-    def reset(self):
-        _component.Component.reset(self)
-        self._fresh = False
 
     def _refresh(self):
         self._frames = max(1, whole_frames(self._time_ms(),

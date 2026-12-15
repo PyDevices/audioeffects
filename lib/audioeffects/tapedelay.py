@@ -69,6 +69,7 @@ from array import array
 import math
 
 from . import _component
+from ._delay import _SingleDelay
 from .chorus import nominal_damping_hz
 
 # DigitalDelay's tail and transport arithmetic, reused rather than copied:
@@ -335,7 +336,7 @@ def _between(value, low, high):
     return value
 
 
-class TapeDelay(_component.Component):
+class TapeDelay(_SingleDelay):
     """A tape echo with the RE-201's motor or the EP-3's sliding head.
     The module docstring is the player's manual."""
 
@@ -529,15 +530,7 @@ class TapeDelay(_component.Component):
             self.program_change(patch)
         self._fresh = False
 
-    def _clear(self):
-        self._delay.clear()
-        self._fresh = True
-
     # -- the maps ------------------------------------------------------
-
-    def _value(self, index):
-        return _component.macro_value(self._MACRO_RANGES[index],
-                                      self._macros[index])
 
     def _clamp_ms(self, time_ms):
         time_ms = float(time_ms)
@@ -580,26 +573,8 @@ class TapeDelay(_component.Component):
         """Hook for the table law; returns the depth in ms."""
         return wow_table(wow_cents, flutter_cents, out)
 
-    def _transport_state(self):
-        transport = self._transport
-        state = transport() if callable(transport) else transport
-        return transport, state
-
     def _synced_ms(self):
-        """Division x the host's beat, or `None` with no host transport
-        (the static one), where Time stays where the knob is."""
-        transport, state = self._transport_state()
-        if transport is _component.static_transport:
-            return None
-        # A host whose tempo is not a finite positive number (0, None, a
-        # negative, NaN or infinity) leaves Time on the knob. `not bpm > 0`
-        # catches NaN, and `bpm * 0` is NaN for infinity.
-        bpm = float(state[2] or 0.0)
-        if not bpm > 0.0 or bpm * 0.0 != 0.0:
-            return None
-        index = int(round(self._value(DIVISION_I)))
-        index = min(len(DIVISION_BEATS) - 1, max(0, index))
-        return DIVISION_BEATS[index] * 60000.0 / bpm
+        return self._sync_from_transport(DIVISION_I, DIVISION_BEATS)
 
     # -- applying ------------------------------------------------------
 
@@ -615,17 +590,6 @@ class TapeDelay(_component.Component):
                 self._time_exact = None
         if not self._deferred:
             self._refresh()
-
-    def _apply_positions(self, positions, patch_index):
-        """Apply a patch (or a rack's restore) whole, then refresh the node once, so Time
-        is read against the new patch's Sync and moves once."""
-        self._deferred = True
-        try:
-            _component.Component._apply_positions(self, positions,
-                                                  patch_index)
-        finally:
-            self._deferred = False
-        self._refresh()
 
     def reset(self):
         _component.Component.reset(self)
@@ -651,7 +615,7 @@ class TapeDelay(_component.Component):
                 self._time_exact = clamped
             self._macros[TIME_I] = _component.macro_position(span, clamped)
         frames = max(1, whole_frames(clamped, fs))
-        node_ms = frames * 1000.0 / fs
+        node_ms = self._node_time_ms(frames)
         if self._character == VARISPEED:
             # The motor's law sets each move's rate from the Time it leaves;
             # with no move the walk in progress keeps its rate.

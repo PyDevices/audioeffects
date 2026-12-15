@@ -12,6 +12,7 @@ file.
 VENDOR = "PyDevices"
 
 from . import _component
+from ._delay import _SingleDelay
 from .chorus import nominal_damping_hz
 
 # DigitalDelay's arithmetic, reused rather than copied: the same node rounds
@@ -96,7 +97,7 @@ def _side(value):
     return 1.0 if float(value) >= 0.5 else 0.0
 
 
-class PingPongDelay(_component.Component):
+class PingPongDelay(_SingleDelay):
     """Two delay lines crossed into each other: the repeats bounce between the
     speakers.
 
@@ -306,15 +307,7 @@ class PingPongDelay(_component.Component):
             self.program_change(patch)
         self._fresh = False
 
-    def _clear(self):
-        self._delay.clear()
-        self._fresh = True
-
     # -- the maps ------------------------------------------------------
-
-    def _value(self, index):
-        return _component.macro_value(self._MACRO_RANGES[index],
-                                      self._macros[index])
 
     def _clamp_ms(self, time_ms):
         time_ms = float(time_ms)
@@ -323,10 +316,6 @@ class PingPongDelay(_component.Component):
         if time_ms < TIME_MIN_MS:
             return TIME_MIN_MS
         return time_ms
-
-    def _node_time_ms(self, frames):
-        """What the node is handed for a whole-frame Time."""
-        return frames * 1000.0 / self._sample_rate
 
     def _tone_damping(self, position):
         """Macro 7's position -> the node's `damping_hz`: the corner the
@@ -364,16 +353,8 @@ class PingPongDelay(_component.Component):
         if transport is _component.static_transport:
             return None
         state = transport() if callable(transport) else transport
-        # A host whose tempo is not a finite positive number (0, None, a
-        # negative, NaN or infinity) leaves Time on the knob, as the static
-        # transport does. `not bpm > 0` catches NaN, and `bpm * 0` is NaN
-        # for infinity.
         bpm = float(state[2] or 0.0)
-        if not bpm > 0.0 or bpm * 0.0 != 0.0:
-            return None
-        index = int(round(self._value(DIVISION_I)))
-        index = min(len(DIVISION_BEATS) - 1, max(0, index))
-        return DIVISION_BEATS[index] * 60000.0 / bpm
+        return self._division_ms(bpm, DIVISION_I, DIVISION_BEATS)
 
     # -- applying ------------------------------------------------------
 
@@ -387,21 +368,6 @@ class PingPongDelay(_component.Component):
             self._time_exact = None
         if not self._deferred:
             self._refresh()
-
-    def _apply_positions(self, positions, patch_index):
-        """Apply a patch (or a rack's restore) whole, then refresh the node once. A refresh
-        per macro would read Time against the outgoing patch's Sync."""
-        self._deferred = True
-        try:
-            _component.Component._apply_positions(self, positions,
-                                                  patch_index)
-        finally:
-            self._deferred = False
-        self._refresh()
-
-    def reset(self):
-        _component.Component.reset(self)
-        self._fresh = False
 
     def _time_ms(self):
         """The Time the audio path plays, before it is landed: Division x
