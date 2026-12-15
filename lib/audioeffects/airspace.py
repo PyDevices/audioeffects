@@ -328,7 +328,7 @@ class AirSpace(_component.Component):
             sample_rate=rate, channel_count=channels)
         self._lp.play(self._fd)
         self._chamber = self._Chamber(self._lp, **_chamber_options())
-        self._mixer = audiomixer.Mixer(
+        self._mixer = _component._new_mixer(
             voice_count=2, buffer_size=BLOCK * channels * 4,
             channel_count=channels, bits_per_sample=16, samples_signed=True,
             sample_rate=rate)

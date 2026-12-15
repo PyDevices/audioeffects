@@ -137,10 +137,4 @@ class MultibandCompressor(_component.Component):
         Mid macros are not."""
 
 def audiomixer_mixer(rate: float, channels, voices) -> Any:
-    """The summing node, imported at call time.
-
-    `audiomixer` is a ported CircuitPython module and is on every build this
-    library runs on, so it is not in `REQUIRES`; it is imported here rather
-    than at module level only to keep the guarded audiodsp imports together
-    at the top.
-    """
+    """Build the summing mixer with level ramps where available."""

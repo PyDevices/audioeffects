@@ -282,7 +282,7 @@ class PitchShifter(_component.Component):
         # arrives a window after the move; without the fade it arrives at
         # full level, stepping the output then. At level 1 the voice is
         # its source.
-        self._fade = self._own(audiomixer.Mixer(
+        self._fade = self._own(_component._new_mixer(
             voice_count=1, buffer_size=BLOCK * width * 2,
             channel_count=channels, bits_per_sample=16,
             samples_signed=True, sample_rate=rate), reset=False)
@@ -308,7 +308,7 @@ class PitchShifter(_component.Component):
         self._loop.play(self._line)
         # Not reset by the walk: neither voice holds a block between two
         # pulls (`_wire`), so there is nothing of its own to clear.
-        self._mixer = self._own(audiomixer.Mixer(
+        self._mixer = self._own(_component._new_mixer(
             voice_count=2, buffer_size=BLOCK * width * 2,
             channel_count=channels, bits_per_sample=16,
             samples_signed=True, sample_rate=rate), reset=False)

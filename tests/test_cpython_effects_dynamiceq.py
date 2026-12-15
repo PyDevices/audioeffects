@@ -1048,18 +1048,18 @@ class TheBypassComesBackAsBuilt(unittest.TestCase):
         # instance that never moved, and this test held it red. Dropping
         # it was the node's defect, fixed in audiodsp#211: a reset keeps the
         # source frames a node has already taken.
-        real = module.audiomixer.Mixer
+        real = module._component._new_mixer
 
-        def wide(*args, **kwargs):
-            kwargs["buffer_size"] = 2048
-            return real(*args, **kwargs)
+        def wide(**options):
+            options["buffer_size"] = 2048
+            return real(**options)
 
-        module.audiomixer.Mixer = wide
+        module._component._new_mixer = wide
         try:
             self.assertLessEqual(stale.in_step(module.DynamicEQ, 6, 127, 0,
                                                44100, 1), 3)
         finally:
-            module.audiomixer.Mixer = real
+            module._component._new_mixer = real
 
 
 class OldPeriodsTail(module.DynamicEQ):

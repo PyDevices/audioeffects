@@ -117,7 +117,6 @@ from array import array
 
 import audiocore
 import audiofilters
-import audiomixer
 
 from . import _component
 
@@ -338,7 +337,7 @@ class DynamicEQ(_component.Component):
         # frames, and the move back played them - old audio out of silence
         # (audiocomponents#113). Stereo is byte for byte what it was; mono
         # renders the same samples in blocks half the size.
-        mixer = _component.ramp_levels(audiomixer.Mixer(
+        mixer = _component.ramp_levels(_component._new_mixer(
             voice_count=3, sample_rate=rate, channel_count=channels,
             bits_per_sample=16, samples_signed=True,
             buffer_size=1024 * channels), rate)

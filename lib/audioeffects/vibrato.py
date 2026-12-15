@@ -86,7 +86,6 @@ except ImportError:                     # pragma: no cover - a stock board
     audiospace = None
 
 import audiocore
-import audiomixer
 
 
 #: Delay 12 ms at m = 0.85 reaches d_max ≈ 80 ms.
@@ -376,7 +375,7 @@ class Vibrato(_component.Component):
             self._delay._reset_buffer = _reset_delay
         bytes_per_block = BLOCK_FRAMES * self._channel_count * 2
         self._mixer = self._own(
-            _component.ramp_levels(audiomixer.Mixer(
+            _component.ramp_levels(_component._new_mixer(
                 voice_count=1,
                 sample_rate=self._sample_rate,
                 channel_count=self._channel_count,

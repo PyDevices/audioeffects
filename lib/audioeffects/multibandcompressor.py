@@ -782,15 +782,8 @@ class MultibandCompressor(_component.Component):
 
 
 def audiomixer_mixer(rate, channels, voices):
-    """The summing node, imported at call time.
-
-    `audiomixer` is a ported CircuitPython module and is on every build this
-    library runs on, so it is not in `REQUIRES`; it is imported here rather
-    than at module level only to keep the guarded audiodsp imports together
-    at the top.
-    """
-    import audiomixer
+    """Build the summing mixer with level ramps where available."""
     return _component.ramp_levels(
-        audiomixer.Mixer(voice_count=voices, sample_rate=rate,
-                         channel_count=channels, bits_per_sample=16,
-                         samples_signed=True), rate)
+        _component._new_mixer(voice_count=voices, sample_rate=rate,
+                              channel_count=channels, bits_per_sample=16,
+                              samples_signed=True), rate)

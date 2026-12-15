@@ -4,7 +4,7 @@
 
 """A level that jumps walks over 20 ms in the node that carries it.
 
-Fourteen classes carry Mix, or another level, on `audiomixer.Mixer` voices.
+Fourteen classes carry Mix, or another level, on `audioutility.Mixer` voices.
 Each sets the mixer's `level_ramp` to 20 ms (`_component.ramp_levels`), so
 a jump of that control walks there instead of landing at the voice's next
 zero crossing. CircuitPython's Mixer has no `level_ramp`; there the levels
@@ -12,7 +12,7 @@ step as before, and `ramp_levels` says nothing.
 
 | what it checks | bar |
 |---|---|
-| every mixer in the fourteen ramps | `level_ramp` is `sample_rate * 20 / 1000` on each `audiomixer.Mixer` a class builds, at 48 and 22.05 kHz |
+| every mixer in the fourteen ramps | `level_ramp` is `sample_rate * 20 / 1000` on each `audioutility.Mixer` a class builds, at 48 and 22.05 kHz |
 | a Mix jump does not step | DynamicEQ's Mix moved 127 to 38 in one call on a 200 Hz tone: the largest step within two blocks of the move is under 1.5 times the larger of the tone's own before and after (it was 1.70 times with the level landing at once) |
 | a node's Mix jump does not step | Flanger and Reverb, whose Mix is the node's own `mix`, moved 0 to 127 and 127 to 0 in one call on a 200 Hz tone: the largest step within two blocks of the move is under 1.5 times the tone's own before and after (on a 100 Hz triangle whose step is 100 to 140, it was 4400 and 3400 with the mix landing at once) |
 | Mix leaving 0 the first time | AirSpace, PitchShifter and ShimmerHall built at Mix 0 and played for 12 blocks, then Mix moved to 127 in one call: the largest step within two blocks of the move is under 1.5 times the tone's own (the graph used to come in at once, cutting from the source to the wet alone: 4900 on a triangle whose step is 100) |
@@ -25,6 +25,7 @@ step as before, and `ramp_levels` says nothing.
 
 import math
 import os
+import subprocess
 import sys
 import unittest
 from array import array
@@ -35,6 +36,8 @@ sys.path.insert(0, os.path.join(ROOT, "lib"))
 import audiocore                                          # noqa: E402
 import audiofilters                                       # noqa: E402
 import audiomixer                                         # noqa: E402
+import audiospace                                         # noqa: E402
+import audioutility                                       # noqa: E402
 
 import audioeffects                                       # noqa: E402
 from audioeffects import _component                       # noqa: E402
@@ -51,8 +54,6 @@ NODE_MIX = ("Flanger", "Reverb")
 OPTIONS = {"Fuzz": {"character": "cascade"}}
 BLOCK = 256
 HZ = 200.0
-HAS_RAMP = hasattr(audiomixer.Mixer(voice_count=1, sample_rate=48000),
-                   "level_ramp")
 
 
 def tone(rate, channels=2):
@@ -72,12 +73,13 @@ def tone(rate, channels=2):
 
 
 def mixers(effect):
-    """Every audiomixer.Mixer reachable from the instance's attributes."""
+    """Every mixer reachable from the instance's attributes."""
     found = []
     for value in vars(effect).values():
         items = value if isinstance(value, (list, tuple)) else (value,)
         for item in items:
-            if isinstance(item, audiomixer.Mixer) and item not in found:
+            if (isinstance(item, (audiomixer.Mixer, audioutility.Mixer))
+                    and item not in found):
                 found.append(item)
     return found
 
@@ -89,7 +91,6 @@ def pull(effect, frames, channels=2):
     return list(out[0::channels])
 
 
-@unittest.skipUnless(HAS_RAMP, "this audiodsp's Mixer has no level_ramp")
 class LevelRamp(unittest.TestCase):
 
     def test_every_mixer_ramps(self):
@@ -101,9 +102,16 @@ class LevelRamp(unittest.TestCase):
                     found = mixers(effect)
                     self.assertTrue(found, "no mixer found")
                     for node in found:
+                        self.assertIsInstance(node, audioutility.Mixer)
                         self.assertEqual(node.level_ramp,
                                          (rate * 20 + 500) // 1000)
                     effect.deinit()
+
+    def test_flanger_ramps(self):
+        effect = audioeffects.create("Flanger", tone(48000), 48000)
+        self.addCleanup(effect.deinit)
+        self.assertIsInstance(effect._node, audiospace.Flanger)
+        self.assertEqual(effect._node.mix_ramp, 960)
 
     def test_mix_jump_does_not_step(self):
         rate = 48000
@@ -213,6 +221,34 @@ class LevelRamp(unittest.TestCase):
 
 
 class NoRamp(unittest.TestCase):
+
+    def test_stock_constructors_without_extensions(self):
+        # Import the library afresh as it would load on a stock board.
+        code = """
+import sys
+import audiocore
+import audiodelays
+import audiomixer
+from array import array
+
+# The compatibility wheel still accepts mix_ramp on the stock class.
+# Make it read-only to exercise the board's AttributeError.
+audiodelays.Flanger.mix_ramp = property(lambda self: 0)
+sys.modules["audiospace"] = sys.modules["audioutility"] = None
+import audioeffects
+from audioeffects import _component
+
+mixer = _component._new_mixer(voice_count=1, sample_rate=48000)
+assert type(mixer) is audiomixer.Mixer
+mixer.deinit()
+source = audiocore.RawSample(array("h", [1000, -1000] * 256), sample_rate=48000)
+effect = audioeffects.create("Flanger", source, 48000)
+assert type(effect._node) is audiodelays.Flanger
+assert any(audiocore.get_buffer(effect.output)[1])
+effect.deinit()
+"""
+        subprocess.run([sys.executable, "-c", code], cwd=os.path.join(ROOT, "lib"),
+                       check=True, timeout=15)
 
     def test_a_mixer_without_it(self):
         class Refuses:

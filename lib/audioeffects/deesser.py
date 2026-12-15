@@ -123,7 +123,6 @@ VENDOR = "PyDevices"
 import array
 
 import audiocore
-import audiomixer
 
 from . import _component
 
@@ -329,7 +328,7 @@ class DeEsser(_component.Component):
         # a re-`play()`, because `play()` on a live graph drops the pending
         # bytes and clicks.
         pre = _component.ramp_levels(
-            audiomixer.Mixer(voice_count=2, **self._pcm(1024)), rate)
+            _component._new_mixer(voice_count=2, **self._pcm(1024)), rate)
         # The levels go on before anything is played, and that ordering is
         # load-bearing: `audiomixer.MixerVoice.play()` fetches a chunk from
         # its source there and then, so `out.voice[3].play(duck)` below
@@ -366,7 +365,7 @@ class DeEsser(_component.Component):
         # dry high half, HF-only; 3 the ducked stream, both modes. They are
         # handed their sources at the end of construction - see there.
         out = _component.ramp_levels(
-            audiomixer.Mixer(voice_count=4, **self._pcm(1024)), rate)
+            _component._new_mixer(voice_count=4, **self._pcm(1024)), rate)
 
         # The class does NOT end in a mixer, and that is not decoration.
         # On CircuitPython `audiomixer.Mixer.reset_buffer` *stops* every

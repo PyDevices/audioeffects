@@ -125,7 +125,6 @@ except ImportError:      # ditto
     audioutility = None
 
 import audiocore
-import audiomixer
 
 
 #: Macro 0's four positions, in order.
@@ -385,7 +384,7 @@ class Compressor(_component.Component):
         # of its own to clear, and the two Dynamics nodes below it do.
         mixer = self._own(
             _component.ramp_levels(
-                audiomixer.Mixer(voice_count=2, **self._pcm(1024)),
+                _component._new_mixer(voice_count=2, **self._pcm(1024)),
                 self._sample_rate),
             reset=False)
         self._mixer = mixer

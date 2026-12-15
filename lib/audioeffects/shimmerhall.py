@@ -392,7 +392,7 @@ class ShimmerHall(_component.Component):
         # Not reset by the walk: neither voice holds a block between two
         # pulls (`_wire`), so there is nothing of its own to clear, and a
         # Mixer's reset reaches its voices' sources.
-        self._mixer = self._own(audiomixer.Mixer(
+        self._mixer = self._own(_component._new_mixer(
             voice_count=2, buffer_size=BLOCK * width * 2,
             channel_count=channels, bits_per_sample=16,
             samples_signed=True, sample_rate=rate), reset=False)

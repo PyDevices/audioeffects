@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""`Flanger` - a swept comb on CircuitPython's own `audiodelays.Flanger`.
+"""`Flanger` - a swept comb with optional Mix smoothing.
 
 The player's text is the class docstring; the `CLAIMS` table in the class's
 test file ties its claim sentences to tests. How the node behaves is told
@@ -13,7 +13,10 @@ VENDOR = "PyDevices"
 
 import math
 
-import audiodelays
+try:
+    from audiospace import Flanger as _Flanger
+except (ImportError, AttributeError):
+    from audiodelays import Flanger as _Flanger
 
 from . import _component
 
@@ -234,7 +237,7 @@ class Flanger(_component.Component):
         # x + wet * feedback and the output is x +- wet * mix through a soft
         # knee. Every control is read once a pull. A reset, the base's walk
         # over `_own`, clears the line, the write positions and the phase.
-        self._node = self._own(audiodelays.Flanger(
+        self._node = self._own(_Flanger(
             max_delay_ms=MAX_DELAY_MS, min_delay_ms=exact[MANUAL_I],
             rate=exact[RATE_I], depth=exact[RANGE_I],
             feedback=exact[COLOR_I], mix=exact[MIX_I], invert=False,
