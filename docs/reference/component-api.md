@@ -131,12 +131,19 @@ routing calls.
 ### Scheduling a note at a frame
 
 `sample_position` places an event inside the block you are about to render.
-To place one further ahead, queue it on an `audiopump.Events`:
+To schedule a note further ahead, get the pump's event queue from
+`audiodev`. Check that the build provides a queue and the instrument
+accepts scheduled notes.
 
 ```python
-inst.schedulable                     # can this instrument take a frame?
+from audiodev import pump
+
+queue = pump.events()
+if queue is None or not inst.schedulable:
+    raise RuntimeError("Scheduled notes need an event queue and a schedulable instrument")
+
 with inst.scheduled(queue, frame) as tokens:
-    inst.note_on(36, 127)            # heard at `frame`, not now
+    inst.note_on(36, 127)
 inst.at(queue, frame).note_on(38, 90)
 ```
 

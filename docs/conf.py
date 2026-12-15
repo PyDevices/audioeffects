@@ -18,7 +18,7 @@ settings = configure(
     # audiodsp's native modules are not installable on Read the Docs.
     mock_imports=[
         "audiocore", "audiodelays", "audiodsp_util", "audiofilters",
-        "audiomixer", "audiopump", "audiospace", "audiotone",
+        "audiomixer", "audiospace", "audiotone",
         "audioutility", "audiovoices", "synthio",
     ],
     version_file="../VERSION",
