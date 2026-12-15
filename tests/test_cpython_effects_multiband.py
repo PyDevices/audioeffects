@@ -241,7 +241,7 @@ class PortedBiquads(CLASS):
                                    Q=0.7071067811865475)
                     for mode in self._band_modes(band)]
         node = self._own(audiofilters.Filter(
-            filter=sections, mix=1.0, buffer_size=2048,
+            filter=tuple(sections), mix=1.0, buffer_size=2048,
             sample_rate=self._sample_rate,
             channel_count=self._channel_count,
             bits_per_sample=16, samples_signed=True))
