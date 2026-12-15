@@ -17,6 +17,7 @@ import math
 import struct
 
 from . import _component
+from ._delay import _Delay
 from .chorus import nominal_damping_hz
 
 # DigitalDelay's tail arithmetic, reused rather than copied: the lap node
@@ -204,7 +205,7 @@ def _number(value, default):
     return value
 
 
-class MultiTapDelay(_component.Component):
+class MultiTapDelay(_Delay):
     """A multi-head echo: one recording read by several heads on a grid.
 
     The heads of a multi-head tape echo, after the Roland Space Echo's
@@ -503,10 +504,6 @@ class MultiTapDelay(_component.Component):
 
     # -- the maps ------------------------------------------------------
 
-    def _value(self, index):
-        return _component.macro_value(self._MACRO_RANGES[index],
-                                      self._macros[index])
-
     def _pattern_mode(self):
         """Pattern's position -> mode 1-12: index floor(11 p + 0.5)."""
         index = int(math.floor(11.0 * self._macros[PATTERN_I] + 0.5))
@@ -543,11 +540,7 @@ class MultiTapDelay(_component.Component):
             bpm = float(state[2] or 0.0)
         except (TypeError, ValueError, IndexError):
             return None
-        if not bpm > 0.0 or bpm * 0.0 != 0.0:
-            return None
-        index = int(round(self._value(DIVISION_I)))
-        index = min(len(DIVISION_BEATS) - 1, max(0, index))
-        return DIVISION_BEATS[index] * 60000.0 / bpm
+        return self._division_ms(bpm, DIVISION_I, DIVISION_BEATS)
 
     def _tap_node_ms(self, lap):
         """The tap node's `delay_ms` for a lap of `lap` frames: half a
@@ -571,18 +564,6 @@ class MultiTapDelay(_component.Component):
         del index, position
         if not self._deferred:
             self._refresh()
-
-    def _apply_positions(self, positions, patch_index):
-        """Apply a patch (or a rack's restore) whole, then refresh once, so Time is never
-        read against the outgoing patch's Sync and the graph re-plugs at
-        most once."""
-        self._deferred = True
-        try:
-            _component.Component._apply_positions(self, positions,
-                                                  patch_index)
-        finally:
-            self._deferred = False
-        self._refresh()
 
     def _refresh(self):
         rate = self._sample_rate

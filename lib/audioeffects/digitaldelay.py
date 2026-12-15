@@ -59,6 +59,7 @@ VENDOR = "PyDevices"
 import math
 
 from . import _component
+from ._delay import _SingleDelay
 from .chorus import nominal_damping_hz
 
 try:
@@ -326,7 +327,7 @@ def clear_of_stalls(feedback, excess):
     return above
 
 
-class DigitalDelay(_component.Component):
+class DigitalDelay(_SingleDelay):
     """A clean digital delay with the DD-2's control law: the dry path is a
     wire, and turning Time pitch-bends the repeats instead of clicking.
     audiodsp tier; zero latency. The module docstring has the rest."""
@@ -490,15 +491,7 @@ class DigitalDelay(_component.Component):
             self.program_change(patch)
         self._fresh = False
 
-    def _clear(self):
-        self._delay.clear()
-        self._fresh = True
-
     # -- the maps ------------------------------------------------------
-
-    def _value(self, index):
-        return _component.macro_value(self._MACRO_RANGES[index],
-                                      self._macros[index])
 
     def _time_map(self, position):
         """Macro 0's position -> milliseconds; the same on every instance."""
@@ -535,31 +528,8 @@ class DigitalDelay(_component.Component):
         corner = _component.macro_value(self._MACRO_RANGES[CUT_I], position)
         return nominal_cut_hz(self._hz(corner), self._sample_rate)
 
-    def _transport_state(self):
-        transport = self._transport
-        state = transport() if callable(transport) else transport
-        return transport, state
-
     def _synced_ms(self):
-        """Division x the host's beat, or `None` with no host transport
-        (the static one), where Time stays where the knob is."""
-        transport, state = self._transport_state()
-        if transport is _component.static_transport:
-            return None
-        # A host whose tempo is not a finite positive number (0, None, a
-        # negative, NaN or infinity) leaves Time on the knob, as the static
-        # transport does; it is never read as 120 bpm. `not bpm > 0` catches
-        # NaN, and `bpm * 0` is NaN for infinity.
-        bpm = float(state[2] or 0.0)
-        if not bpm > 0.0 or bpm * 0.0 != 0.0:
-            return None
-        index = int(round(self._value(DIVISION_I)))
-        index = min(len(DIVISION_BEATS) - 1, max(0, index))
-        return DIVISION_BEATS[index] * 60000.0 / bpm
-
-    def _node_time_ms(self, frames):
-        """What the node is handed for a whole-frame Time."""
-        return frames * 1000.0 / self._sample_rate
+        return self._sync_from_transport(DIVISION_I, DIVISION_BEATS)
 
     # -- applying ------------------------------------------------------
 
@@ -569,23 +539,6 @@ class DigitalDelay(_component.Component):
             self._glide_exact = None
         if not self._deferred:
             self._refresh()
-
-    def _apply_positions(self, positions, patch_index):
-        """Apply a patch (or a rack's restore) whole, then refresh once. The base applies
-        the macros in index order, so a refresh per macro would read Time
-        against the outgoing patch's Sync and, with a host transport, keep
-        its synced Time instead of the new patch's own."""
-        self._deferred = True
-        try:
-            _component.Component._apply_positions(self, positions,
-                                                  patch_index)
-        finally:
-            self._deferred = False
-        self._refresh()
-
-    def reset(self):
-        _component.Component.reset(self)
-        self._fresh = False
 
     def _refresh(self):
         span = self._MACRO_RANGES[TIME_I]
