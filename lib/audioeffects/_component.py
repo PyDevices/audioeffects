@@ -145,6 +145,13 @@ import math
 import sys
 
 import audiocore
+from audiocomponent import (
+    Component as _Component,
+    bounded_midi as clamped_midi,
+    check_sample_position as _sample_position,
+    program_index as _program_index,
+    static_transport,
+)
 
 #: `math.log10`, or the same through `math.log` where CircuitPython's math
 #: has no log10. Elsewhere it is math.log10 itself, so results don't move.
@@ -310,11 +317,6 @@ NYQUIST_MARGIN = 0.98
 _UNREAD = object()
 
 
-def static_transport():
-    """The transport a component sees when it was given none."""
-    return (False, 0.0, 120.0, 4, 4)
-
-
 #: The tempo and the quarter notes in a bar a synced class follows until a
 #: transport it can read says otherwise: `static_transport`'s 120 bpm, 4/4.
 GOOD_BEAT = (120.0, 4.0)
@@ -443,16 +445,6 @@ def macro_position(span, value):
     else:
         position = (value - low) / (high - low)
     return min(1.0, max(0.0, position))
-
-
-def clamped_midi(value):
-    """`value` on the 0-127 MIDI scale as a float, clamped to it: NaN is 0,
-    and an int too large for a float (10**400) is the stop on its side."""
-    try:
-        value = float(value)
-    except OverflowError:
-        return 127.0 if value > 0 else 0.0
-    return min(127.0, max(0.0, value))
 
 
 def position_of_midi(mode, midi):
@@ -903,7 +895,7 @@ def _require_modules(cls):
 # The component
 
 
-class Component:
+class Component(_Component):
     """Base for a rebuilt effect: subclasses implement `_build`.
 
     The live surface below is the contract's, frozen by roadmap §3. A
@@ -945,6 +937,8 @@ class Component:
     #: Every `self._output = node` in every subclass re-points one stable
     #: port. See `output_port` at the top of this module.
     _output = output_port
+
+    _kind = "effect"
 
     def __init__(self, source, *options, **keywords):
         sample_rate = keywords.pop("sample_rate", None)
@@ -1344,25 +1338,6 @@ class Component:
 
     # -- the live surface ---------------------------------------------
 
-    def _check_live(self):
-        if self._deinited:
-            raise RuntimeError("effect has been deinitialized")
-
-    @property
-    def output(self):
-        self._check_live()
-        return self._output
-
-    @property
-    def sample_rate(self):
-        self._check_live()
-        return self._sample_rate
-
-    @property
-    def channel_count(self):
-        self._check_live()
-        return self._channel_count
-
     @property
     def latency_samples(self):
         self._check_live()
@@ -1393,11 +1368,6 @@ class Component:
                     ord(character) >= 128 for character in capability):
                 raise ValueError("capabilities must be ASCII strings")
         return value
-
-    @property
-    def patch_index(self):
-        self._check_live()
-        return self._patch_index
 
     @property
     def transport(self):
@@ -1438,10 +1408,7 @@ class Component:
         del channel, note_id
         _sample_position(sample_position)
         self._check_live()
-        if isinstance(index, bool) or not isinstance(index, int):
-            raise ValueError("program index must be a non-negative integer")
-        if index < 0:
-            raise ValueError("program index must be non-negative")
+        _program_index(index)
         patch = type(self).PATCHES.get(index)
         if patch is None:
             return
@@ -1501,26 +1468,6 @@ class Component:
         finally:
             self._seeding = False
 
-    def pitch_bend(self, value, channel=0, sample_position=0):
-        self._check_live()
-        _pitch_bend(value)
-        _channel(channel)
-        _sample_position(sample_position)
-
-    def control_change(self, controller, value, channel=0,
-                       sample_position=0):
-        self._check_live()
-        _midi_value(controller, "controller")
-        _bounded_midi(value)
-        _channel(channel)
-        _sample_position(sample_position)
-
-    def channel_pressure(self, value, channel=0, sample_position=0):
-        self._check_live()
-        _bounded_midi(value)
-        _channel(channel)
-        _sample_position(sample_position)
-
     def transport_changed(self):
         """Tell the component the host's transport may have changed.
 
@@ -1554,15 +1501,6 @@ class Component:
         beat = synced_beat(state, getattr(self, "_good_beat", GOOD_BEAT))
         self._good_beat = beat
         return beat
-
-    def poly_pressure(self, pitch, value, channel=0, note_id=-1,
-                      sample_position=0):
-        self._check_live()
-        _midi_value(pitch, "pitch")
-        _bounded_midi(value)
-        _channel(channel)
-        _note_id(note_id)
-        _sample_position(sample_position)
 
     def reset(self):
         """Clear every node this class built, tail first, and restore patch
@@ -1907,51 +1845,3 @@ def _named(node, nodes):
         if other is node:
             return True
     return False
-
-
-# --------------------------------------------------------------------------
-# MIDI-native argument checks, shared by the handlers above.
-
-
-def _midi_value(value, name):
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError("%s must be an integer from 0 through 127" % name)
-    if not 0 <= value <= 127:
-        raise ValueError("%s must be from 0 through 127" % name)
-    return value
-
-
-def _bounded_midi(value):
-    return clamped_midi(value)
-
-
-def _pitch_bend(value):
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError("pitch bend must be an integer from 0 through 16383")
-    if not 0 <= value <= 16383:
-        raise ValueError("pitch bend must be from 0 through 16383")
-    return value
-
-
-def _channel(value):
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError("channel must be an integer from 0 through 15")
-    if not 0 <= value <= 15:
-        raise ValueError("channel must be from 0 through 15")
-    return value
-
-
-def _note_id(value):
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError("note_id must be -1 or a non-negative integer")
-    if value < -1:
-        raise ValueError("note_id must be -1 or non-negative")
-    return value
-
-
-def _sample_position(value):
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError("sample_position must be a non-negative integer")
-    if value < 0:
-        raise ValueError("sample_position must be non-negative")
-    return value
