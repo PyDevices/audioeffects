@@ -127,7 +127,9 @@ class _Drive(_component.Component):
         self._refresh()
 
     def _zeros(self, frames=2):
-        # Two mono frames fill the packed word a native mixer consumes.
+        # Two frames, not one: `audiocore.get_buffer` of a 1-channel Mixer
+        # whose voices loop a one-frame all-zero RawSample never returns on
+        # MicroPython or CircuitPython (audiodsp#85).
         return audiocore.RawSample(
             array("h", bytes(2 * frames * self._channel_count)),
             sample_rate=self._sample_rate, channel_count=self._channel_count)
@@ -210,8 +212,10 @@ class _LeanDrive(_Drive):
         return self._own(self._biquad(mode, self._hz(hz), q))
 
     def _lean_shaper(self, curve, post_gain=1.0):
-        # Oversampling is fixed at construction. The second shaper costs
-        # no pulls until the lean patch routes audio through it.
+        # `oversample` is a construction key the node will not take from
+        # `set()`, so the only way a patch can change the factor is to own a
+        # second node and re-route to it. Nothing pulls this one until the
+        # lean patch does, and a node nobody pulls costs nothing per block.
         if self._lean_oversample < self._oversample:
             node = self._own(self._new_shaper(
                 curve, self._lean_oversample, post_gain))
@@ -225,12 +229,30 @@ class _LeanDrive(_Drive):
         self._refresh_output()
 
     def _route(self):
+        """The lean patch is the only pull chain that shapes at a lower
+        factor than the constructor's. Nothing else in the graph moves, and
+        the factor it drops is the one number the S3's budget turns on."""
         lean = self._lean is not None and self._patch_index == self._LEAN_PATCH
         if lean != self._routed_lean:
             factor = self._lean_oversample if lean else self._oversample
             self._switch_shaper(lean, factor)
 
     def _refresh_output(self):
+        """Mix 0 is the borrowed source itself, not a path through the graph.
+
+        A mixer voice at level 1.0 scales by 32768/32767, so every sample at
+        or above 32736 comes back one LSB bigger (audiodsp#95): a wire routed
+        through a mixer is never bit-exact at full scale. Handing back the
+        source makes the invariant exact by construction, which is what
+        Fuzz's `MidSide` tail stopped being when the pin moved to audiodsp
+        `3388df4`. It is also free, since nothing in the graph is pulled
+        while Mix is 0.
+
+        The way there and back walks. At Mix 0 the graph walks to the source
+        over 20 ms, and the port switches to the source once the walk has
+        landed; back off Mix 0 the graph comes back as it was built and walks
+        in from the source.
+        """
         if not self._ready:
             return
         if self._value(self._MIX) <= 0.0:

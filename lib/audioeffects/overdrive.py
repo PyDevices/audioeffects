@@ -211,7 +211,7 @@ from array import array
 import math
 
 from . import _component
-from ._drive import (_Drive, _MixAsLevel as _NodeMixAsLevel, _f32,
+from ._drive import (_Drive, _MixAsLevel, _f32,
                      _oversample_factor, _rate_factor, audiotone)
 
 
@@ -489,13 +489,6 @@ def _one_pole(freq, park):
     f0 = math.sqrt(freq * park)
     q = f0 / (freq + park)
     return f0, min(MAX_Q, max(MIN_Q, q))
-
-
-class _MixAsLevel(_NodeMixAsLevel):
-    """Overdrive only wraps a filter, which supplies its own mix."""
-
-    def __init__(self, node):
-        _NodeMixAsLevel.__init__(self, node)
 
 
 class Overdrive(_Drive):
