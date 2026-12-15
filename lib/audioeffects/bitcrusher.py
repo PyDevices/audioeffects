@@ -1259,59 +1259,6 @@ CURVE_BYTES = (
 CURVE = array("h", CURVE_BYTES)
 
 
-def _quantize(x, bits):
-    step = 1 << (16 - bits)
-    q = ((x + step // 2) // step) * step
-    if q > 32767:
-        return 32767
-    if q < -32768:
-        return -32768
-    return q
-
-
-def _floor_quantize(x, bits):
-    step = 1 << (16 - bits)
-    q = (x // step) * step
-    if q > 32767:
-        return 32767
-    if q < -32768:
-        return -32768
-    return q
-
-
-def _curve_for(bits, floor=False):
-    """The staircase as a `Waveshaper` table, on the node's own grid.
-
-    One length serves the whole Bits span, and that is what fixes the span.
-    The node reads the table by linear interpolation, so a table whose
-    spacing in input codes reaches the step it is meant to describe
-    reconstructs the identity and the class stops crushing. `CURVE_POINTS`
-    spans 65536 codes, which is `CURVE_STEP` = 8.0 codes per point, so the
-    finest step it can hold is 16 -- twelve bits, which is the depth of the
-    converter this class is named for. Thirteen and above were in the span
-    before 2026-09-17 and were a wire (audiocomponents#71).
-
-    **The grid is the node's, not a number that looks like it.** The
-    shaper reads point `(x/32768 + 1) * 0.5 * (P - 1)`, so point `i` stands
-    for input `-32768 + 65536*i/(P-1)`. This table used to be built at
-    `65535*i/(P-1)` -- 7.99988 codes apart against the node's 8 -- and the
-    half-code of drift put whole codes between the two grids by the top of
-    the span. The staircase's treads came out uneven (16 codes wide around
-    zero, 8 further out), which is what made a 12-bit render read Δ/√12
-    when the interpolated riser says half of that. Fixed 2026-09-17: the
-    law below is now uniform over the whole span and is the one §3's T1 and
-    T2 rows state.
-    """
-    bits = max(2, min(MAX_BITS, int(bits)))
-    points = CURVE_POINTS
-    last = points - 1
-    law = _floor_quantize if floor else _quantize
-    out = array("h")
-    for i in range(points):
-        out.append(law(-32768 + (65536 * i) // last, bits))
-    return out
-
-
 def _rect_table(frames, channels, seed):
     """One rectangular draw, `frames` long, values in +-`DITHER_PEAK`.
 
@@ -1491,7 +1438,6 @@ class Bitcrusher(_Drive):
         self._blend = blend
         self._silence = silence
         self._bits = 12
-        self._curve_key = None
         self._dither_primed = False
         self._blend_primed = False
         self._ready = False
@@ -1526,6 +1472,23 @@ class Bitcrusher(_Drive):
         self._ready = True
         self._prime_if_wet()
 
+    def _curve_for(self, key):
+        """Quantise on the shaper's grid, with both endpoints included.
+
+        The grid spans 65536 codes. A span of 65535 shifts the risers
+        by almost a code at the top and makes the treads uneven.
+        """
+        bits, floor = key
+        if bits == MAX_BITS and not floor:
+            return CURVE
+        step = 1 << (16 - bits)
+        offset = 0 if floor else step // 2
+        table = array("h")
+        for index in range(CURVE_POINTS):
+            x = -32768 + index * CURVE_STEP
+            table.append(min(32767, ((x + offset) // step) * step))
+        return table
+
     def _refresh(self):
         bits = int(round(self._value(0)))
         if getattr(type(self), "BITS_OFFSET", 0):
@@ -1547,16 +1510,8 @@ class Bitcrusher(_Drive):
         post = getattr(type(self), "POST_GAIN", 1.0)
 
         floor = bool(getattr(type(self), "FLOOR", False))
-        key = (bits, floor)
-        if key != self._curve_key:
-            if bits == MAX_BITS and not floor:
-                curve = CURVE
-            else:
-                curve = _curve_for(bits, floor=floor)
-            self._shaper.set(curve=curve)
-            self._curve_key = key
+        self._shape((bits, floor), post_gain=post)
         self._bits = bits
-        self._shaper.set(pre_gain=1.0, post_gain=post, mix=1.0, bias=0.0)
 
         corner = self._hz(BAND_FRACTION * rate_hz)
         for index, node in enumerate(self._sections):

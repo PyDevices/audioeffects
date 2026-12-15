@@ -704,7 +704,6 @@ class Fuzz(_LeanDrive):
             GERMANIUM_CURVE if character == "germanium" else CASCADE_CURVE)
         self._curve = curve_h
         self._hps = []
-        self._lean = None
         self._split = None
         self._dry = None
         self._silence = None
@@ -738,21 +737,12 @@ class Fuzz(_LeanDrive):
             # int16 (audiocomponents#77), and this puts the collector volts
             # back. Level, Load and Mix ride the node's own `post_gain` and
             # `mix`, so the whole dry/wet blend costs no node at all.
-            shaper = self._own(self._new_shaper(
+            self._shaper = self._own(self._new_shaper(
                 curve_h, oversample, GERMANIUM_SCALE))
-            # Wired to `_quiet` until `_charge_output` has run: a `play()`
-            # takes a block from what it is handed, so pointing the shaper
-            # at `hp_a` once the pole is charged costs the caller nothing,
-            # and doing it the other way round throws a block of the source
-            # away (`AConstructorPatchCostsTheSourceNothing`).
-            shaper.play(self._quiet)
-            self._charge_wiring.append((shaper, hp_a))
-            self._shapers = [shaper]
-            self._lean = self._lean_shaper(curve_h, GERMANIUM_SCALE)
-            if self._lean is not None:
-                self._charge_wiring.append((self._lean, hp_a))
-                self._shapers.append(self._lean)
-            hp_b.play(shaper)
+            self._shapers = self._prime_shapers(curve_h, GERMANIUM_SCALE)
+            for node in self._shapers:
+                self._charge_wiring.append((node, hp_a))
+            hp_b.play(self._shaper)
             self._charge_tap = hp_b
             head = hp_b
         else:
@@ -764,15 +754,15 @@ class Fuzz(_LeanDrive):
             hp_in.play(wet_in)
             self._head_consumers = ((hp_in, wet_in),)
             self._hps.append(hp_in)
-            shaper1 = self._own(self._new_shaper(curve_h, oversample))
-            shaper1.play(self._quiet)
-            self._charge_wiring.append((shaper1, hp_in))
+            self._shaper = self._own(self._new_shaper(curve_h, oversample))
+            self._shaper.play(self._quiet)
+            self._charge_wiring.append((self._shaper, hp_in))
             hp_mid = self._tone_section(audiotone.HIGH_PASS, 31.0, BUTTER_Q)
-            hp_mid.play(shaper1)
+            hp_mid.play(self._shaper)
             self._hps.append(hp_mid)
-            shaper2 = self._own(self._new_shaper(curve_h, oversample))
-            shaper2.play(hp_mid)
-            self._shapers = [shaper1, shaper2]
+            self._cascade = self._own(self._new_shaper(curve_h, oversample))
+            self._cascade.play(hp_mid)
+            self._shapers = (self._shaper, self._cascade)
             # **The output coupling capacitor**, fourth fix round
             # (audiocomponents#89). A Big Muff has one between Q4's
             # collector and the tone stack; this class had none at all
@@ -787,7 +777,7 @@ class Fuzz(_LeanDrive):
             # pack.
             self._cascade_out_hp = self._tone_section(
                 audiotone.HIGH_PASS, CASCADE_OUT_HP_HZ, BUTTER_Q)
-            self._cascade_out_hp.play(shaper2)
+            self._cascade_out_hp.play(self._cascade)
             self._hps.append(self._cascade_out_hp)
             self._charge_tap = self._cascade_out_hp
             self._tone_split, tap_lp, tap_hp = self._split_pair(self._cascade_out_hp)
@@ -924,23 +914,19 @@ class Fuzz(_LeanDrive):
             wet_mix = 1.0 - trim * (1.0 - mix)
             post = ((trim * mix * GERMANIUM_SCALE / wet_mix)
                     if wet_mix > 0.0 else 0.0)
-            for shaper in self._shapers:
-                shaper.set(pre_gain=fuzz_gain, bias=bias, mix=wet_mix,
-                           post_gain=post)
+            self._shape(pre_gain=fuzz_gain, bias=bias, mix=wet_mix,
+                        post_gain=post)
             self._wet_mix = wet_mix
-            if self._ready and bias != self._charged_bias:
-                self._charge_output(rewire=True)
         else:
             # cascade: Sustain is the level into the first clipper only, and
             # the dry voice carries Level and Load with the wet ones.
-            self._shapers[0].set(pre_gain=fuzz_gain, bias=bias)
-            self._shapers[1].set(bias=bias)
+            self._shape(pre_gain=fuzz_gain, bias=bias)
             wet = mix * trim
             self._tone_mix.voice[0].level = wet * (1.0 - tone)
             self._tone_mix.voice[1].level = wet * tone
             self._tone_mix.voice[2].level = trim * (1.0 - mix)
-            if self._ready and bias != self._charged_bias:
-                self._charge_output(rewire=True)
+        if self._ready and bias != self._charged_bias:
+            self._charge_output(rewire=True)
         self._refresh_output()
 
     def _resume_wet(self):
@@ -1036,8 +1022,7 @@ class Fuzz(_LeanDrive):
         self._prime_on_quiet(hp_a, self._source)
         self._prime_on_quiet(self._tilt, hp_b)
         hp_a.mix = 1.0
-        for shaper in self._shapers:
-            shaper.set(mix=self._wet_mix)
+        self._shape(mix=self._wet_mix)
         hp_b.mix = 1.0
         self._tilt.mix = 1.0
 
@@ -1072,7 +1057,7 @@ class Fuzz(_LeanDrive):
             self._attach_tone()
 
     def _switch_shaper(self, lean, factor):
-        self._hps[1].play(self._lean if lean else self._shapers[0])
+        self._hps[1].play(self._lean if lean else self._shaper)
         self._routed_lean = lean
         # The pole now reads a shaper that has stood idle: cleared and
         # charged on the offset, as a live Bias move charges it, or the

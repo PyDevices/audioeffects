@@ -607,7 +607,8 @@ class Overdrive(_Drive):
 
         self._hp = self._biquad(audiotone.HIGH_PASS, 720.0, 0.15)
         self._c4 = self._biquad(audiotone.LOW_PASS, 6000.0, 0.15)
-        self._shaper = self._new_shaper(CURVE, self._oversample)
+        self._table = CURVE
+        self._shaper = self._new_shaper(self._table, self._oversample)
         # The output capacitor. It is after the shaper and before the
         # circuit sum, so the dry copy never sees it.
         self._dc = self._biquad(audiotone.HIGH_PASS, DC_BLOCK_HZ, DC_BLOCK_Q)
@@ -672,13 +673,13 @@ class Overdrive(_Drive):
         # at the shaper for the arming - the block the voice keeps is a
         # zero one - and charged once nothing will touch it again.
         if self._clip_bias:
-            self._shaper.set(post_gain=0.0)
+            self._shape(post_gain=0.0)
             self._trim.set(bias=0.0)
         self._open_mixers(circuit, out)
         self._ready = True
         self._prime_if_wet()
         if self._clip_bias:
-            self._shaper.set(post_gain=self._post_gain)
+            self._shape(post_gain=self._post_gain)
         self._settle_dc()
 
     def _shaper_dc(self):
@@ -689,14 +690,7 @@ class Overdrive(_Drive):
         extra node, and `test_the_computed_offset_is_the_one_the_shaper_
         emits` holds the arithmetic to the node itself.
         """
-        span = len(CURVE) - 1
-        where = (self._clip_bias + 1.0) * 0.5 * span
-        index = int(where)
-        if index >= span:
-            return CURVE[span] * self._post_gain
-        rise = where - index
-        return (CURVE[index] * (1.0 - rise)
-                + CURVE[index + 1] * rise) * self._post_gain
+        return self._curve_at(self._clip_bias, weighted=True) * self._post_gain
 
     def _offset_bias(self):
         """The cancel's `bias`: the offset to the nearest LSB, negated,
@@ -759,8 +753,8 @@ class Overdrive(_Drive):
         # clip branch's level is exactly what it was.
         self._post_gain = _f32(ceiling * mix * CURVE_VOLTS)
         self._clip_bias = _f32(0.12 * symmetry)
-        self._shaper.set(pre_gain=_f32(pre), post_gain=self._post_gain,
-                         bias=self._clip_bias, mix=1.0)
+        self._shape(pre_gain=_f32(pre), post_gain=self._post_gain,
+                    bias=self._clip_bias)
 
         self._hp.frequency = body
         self._hp.Q = 0.25
@@ -866,7 +860,7 @@ class Overdrive(_Drive):
             self._dc.play(self._trim)
             self._lp.play(self._circuit)
         if self._clip_bias:
-            self._shaper.set(post_gain=0.0)
+            self._shape(post_gain=0.0)
             self._trim.set(bias=0.0)
         # The Tone low-pass takes its `mix` at once on its first block after
         # the clear. One block of the quiet line hands it the mix it stands
@@ -878,7 +872,7 @@ class Overdrive(_Drive):
         self._open_mixers(self._circuit, self._out)
         self._attach()
         if self._clip_bias:
-            self._shaper.set(post_gain=self._post_gain)
+            self._shape(post_gain=self._post_gain)
         self._settle_dc()
         # Charged for the settings it comes back at, once, as `_build`
         # charges it: the refresh that called this must not charge it
