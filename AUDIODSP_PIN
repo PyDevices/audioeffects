@@ -530,4 +530,4 @@
 # as they did on 0.6.20.
 #
 # <ref> <commit>   -- ref is what CI installs (git+https://...@<ref>)
-v0.6.21rc2 0afb8f7343182f7d9c6ce9a49688193f3b8ae03f
+v0.6.21rc4 10b3dce68d03c04d02db4f98e40328e34f4d629e
