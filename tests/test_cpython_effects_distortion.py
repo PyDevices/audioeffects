@@ -1879,10 +1879,10 @@ class TheFloat32FallbackRounds(unittest.TestCase):
     without `audiodsp_util` on their path the class fell back to an
     identity for `_f32`, so `_headroom`'s split was made from numbers
     CPython never sees. The fallback rounds through `struct` now, which
-    both have. This loads each class module with `audiodsp_util` hidden and
-    asks the fallback for the single CPython's own helper gives."""
+    both have. Load the shared module with `audiodsp_util` hidden to test
+    the fallback itself, then check the helper each effect uses."""
 
-    MODULES = ("distortion", "overdrive", "saturation")
+    MODULES = ("_drive", "distortion", "overdrive", "saturation")
 
     @staticmethod
     def _load_without_util(name):

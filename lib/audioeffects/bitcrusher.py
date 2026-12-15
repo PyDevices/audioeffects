@@ -176,18 +176,9 @@ VENDOR = "PyDevices"
 from array import array
 
 import audiocore
-import audiomixer
 
 from . import _component
-
-try:
-    import audiotone
-except ImportError:
-    audiotone = None
-try:
-    import audioutility
-except ImportError:
-    audioutility = None
+from ._drive import _Drive, audiotone
 
 
 STAND_RATE_HZ = 26040.0
@@ -1335,7 +1326,7 @@ def _rect_table(frames, channels, seed):
     return out
 
 
-class Bitcrusher(_component.Component):
+class Bitcrusher(_Drive):
     """12-bit linear hold: Bits and Rate, informed by the SP-1200.
 
     **Bits.** Bits is the word length, and 12 is the SP-1200's own. Every
@@ -1429,7 +1420,6 @@ class Bitcrusher(_component.Component):
                band_limit=0.0, mix=1.0, output_db=0.0, patch=None):
         rate = self._sample_rate
         channels = self._channel_count
-        pcm = self._pcm(1024)
 
         # A width-1 `MidSide` ahead of the Splitter re-blocks the source to
         # 256 frames, byte for byte, so the taps hand whole blocks and the
@@ -1437,14 +1427,8 @@ class Bitcrusher(_component.Component):
         # 100-frame source buffers a reset used to drop what it held: the
         # dry leg then ran 28 frames ahead of the source (audiocomponents
         # #157).
-        head = audioutility.MidSide(
-            width=1.0, sample_rate=self._sample_rate,
-            channel_count=self._channel_count)
-        head.play(self._source)
+        head, split, dry, wet_in = self._adapted_pair()
         self._head = head
-        split = audioutility.Splitter(head, taps=2)
-        dry = split.tap(0)
-        wet_in = split.tap(1)
 
         # ONE hold, and the knob picks what it plays. The band limit has to
         # sit BEFORE the decimation or it is a reconstruction filter and
@@ -1458,10 +1442,7 @@ class Bitcrusher(_component.Component):
         sections = []
         upstream = wet_in
         for index in range(BAND_SECTIONS):
-            node = audiotone.Biquad(
-                mode=audiotone.LOW_PASS, frequency=1000.0,
-                Q=BAND_QS[index], mix=1.0, sample_rate=rate,
-                channel_count=channels)
+            node = self._biquad(audiotone.LOW_PASS, 1000.0, BAND_QS[index])
             node.play(upstream)
             sections.append(node)
             upstream = node
@@ -1488,17 +1469,10 @@ class Bitcrusher(_component.Component):
             threshold_db=DITHER_GATE_DB, attack_ms=0.0,
             release_ms=DITHER_GATE_RELEASE_MS, hold_ms=DITHER_GATE_HOLD_MS,
             depth_db=-80.0, lookahead_ms=0.0)
-        dither_mix = _component.ramp_levels(
-            audiomixer.Mixer(voice_count=3, **pcm), rate)
-        shaper = audiotone.Waveshaper(
-            sample_rate=rate, channel_count=channels, curve=CURVE,
-            oversample=1, mix=1.0, pre_gain=1.0, post_gain=1.0,
-            bias=0.0, hysteresis=0.0)
-        blend = _component.ramp_levels(
-            audiomixer.Mixer(voice_count=2, **pcm), rate)
-        silence = audiocore.RawSample(
-            array("h", bytes(2 * 2 * channels)),
-            sample_rate=rate, channel_count=channels)
+        dither_mix = self._new_mixer(3, 1024)
+        shaper = self._new_shaper(CURVE)
+        blend = self._new_mixer(2, 1024)
+        silence = self._zeros()
 
         self._split = split
         self._dry = dry
@@ -1548,21 +1522,9 @@ class Bitcrusher(_component.Component):
         # its first block -- a full-scale ramp came out clipped at -32768
         # for its first 128 frames, because dry and wet were both at unity.
         self._set_levels()
-        _component.open_level_gates(
-            dither_mix, [dither_mix.voice[0], dither_mix.voice[1],
-                         dither_mix.voice[2]], silence)
-        _component.open_level_gates(
-            blend, [blend.voice[0], blend.voice[1]], silence)
+        self._open_gates()
         self._ready = True
         self._prime_if_wet()
-
-    def _value(self, index):
-        return _component.macro_value(self._MACRO_RANGES[index],
-                                      self._macros[index])
-
-    def _apply_macro(self, index, position):
-        del position
-        self._refresh()
 
     def _refresh(self):
         bits = int(round(self._value(0)))
@@ -1637,8 +1599,6 @@ class Bitcrusher(_component.Component):
         self._output_gain = _component.db_to_gain(output_db)
         self._prime_if_wet()
 
-    WALKS_TO_BYPASS = True
-
     def reset(self):
         """Clear every node and restore patch 0, then arm the graph as
         `_build` does, lazily, so a reset is a fresh instance and takes
@@ -1649,16 +1609,11 @@ class Bitcrusher(_component.Component):
         self._reset_rearmed(self._prime_if_wet,
                             ("_dither_primed", "_blend_primed"))
 
+    def _walk_to_dry(self):
+        self._set_levels()
+
     def _prime_if_wet(self):
-        mix = getattr(self, "_mix", 1.0)
-        if mix <= 0.0:
-            if getattr(self, "_ready", False):
-                # The blend walks to the dry alone before the bypass lands.
-                self._set_levels()
-            self._route_around(self._source)
-            return
-        if not getattr(self, "_ready", False):
-            self._output = self._blend
+        if not self._wet_ready(getattr(self, "_mix", 1.0), self._blend):
             return
         if self._rejoin():
             # The Splitter drops the source frames it took before the
@@ -1721,14 +1676,7 @@ class Bitcrusher(_component.Component):
         self._set_levels()
 
     def _open_gates(self):
-        _component.open_level_gates(
-            self._dither_mix, [self._dither_mix.voice[0],
-                               self._dither_mix.voice[1],
-                               self._dither_mix.voice[2]],
-            self._silence)
-        _component.open_level_gates(
-            self._blend, [self._blend.voice[0], self._blend.voice[1]],
-            self._silence)
+        self._open_mixers(self._dither_mix, self._blend)
 
     def _set_levels(self):
         """Every mixer level this class owns, from the current macros.

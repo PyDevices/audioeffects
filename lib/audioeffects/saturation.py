@@ -227,33 +227,15 @@ VENDOR = "PyDevices"
 from array import array
 
 try:
-    import audiotone
-except ImportError:                     # pragma: no cover - a stock board
-    audiotone = None
-try:
-    import audioutility
-except ImportError:
-    audioutility = None
-try:
     import audiospace
 except ImportError:
     audiospace = None
 
 import audiocore
-import audiomixer
-
-try:
-    from audiodsp_util import float32 as _f32
-except ImportError:                                  # pragma: no cover
-    # Without audiodsp_util the rounding still has to happen: a desktop
-    # MicroPython or CircuitPython float is a double, and the identity there
-    # handed the nodes numbers CPython never sees (audiocomponents#152).
-    import struct
-
-    def _f32(value):
-        return struct.unpack("<f", struct.pack("<f", value))[0]
 
 from . import _component
+from ._drive import (_LeanDrive, _f32, _group_delay_samples,
+                     _oversample_factor, _patch_for, _q15_array, audiotone)
 
 
 # --- BEGIN TUBE_CURVE ---
@@ -510,7 +492,7 @@ MAKEUP_SHELF_HZ = 10.0
 #: biquads — was pulled TWICE per 256-frame block. 256 frames is the
 #: palette's block and the unit every audiodsp node works in, and
 #: `1024 * channel_count` is one pull per block at either channel count.
-#: `Distortion` already does this (`_pcm_mixer`) and came in inside its
+#: `Distortion` already does this (`_mixer_node`) and came in inside its
 #: budget on both boards; `Saturation`, `Exciter` and `Bitcrusher` were the
 #: three that did not. Measured on the sub-graph alone, six alternating
 #: reps in one process on desktop MicroPython: **0.0736 ms/block at 128
@@ -593,7 +575,6 @@ _RANGES = (
     (0.0, 1.0),            # 7 Hysteresis
 )
 
-_GROUP_DELAY_SAMPLES = {1: 0.0, 2: 2.2, 4: 3.3, 8: 3.9}
 #: `console`'s two `audiospace.FeedbackDelay` sections, one sample of pure
 #: delay each. **It is 2 and not the 9.5 a sub-sample CLICK reads**, and
 #: the difference is worth the sentence: the 5 Hz damping and cut filters
@@ -618,25 +599,7 @@ CONSOLE_EXTRA_SAMPLES = 2.0
 _MODES = ("UNIPOLAR", "UNIPOLAR", "UNIPOLAR", "UNIPOLAR",
           "BIPOLAR", "UNIPOLAR", "BIPOLAR", "UNIPOLAR")
 
-
-def _patch(*engineering):
-    return tuple(_component.macro_of(span, value, mode)
-                 for span, mode, value in zip(_RANGES, _MODES, engineering))
-
-
-def _q15_array(blob):
-    out = array("h")
-    frombytes = getattr(out, "frombytes", None)
-    if frombytes is not None:
-        frombytes(blob)
-        return out
-    for index in range(0, len(blob), 2):
-        value = blob[index] | (blob[index + 1] << 8)
-        if value >= 32768:
-            value -= 65536
-        out.append(value)
-    return out
-
+_patch = _patch_for(_RANGES, _MODES)
 
 #: What a click actually reads, per character and oversampling factor -
 #: **measured, not derived**, by the third fix round.
@@ -666,12 +629,6 @@ CLICK_ONSET_SAMPLES = {
 }
 
 
-def _group_delay_samples(oversample, extra=0.0):
-    """Rounded once, at the end. Rounding the two terms separately is how
-    `console` came to declare 2 samples for 9.46."""
-    return int(round(_GROUP_DELAY_SAMPLES[int(oversample)] + extra))
-
-
 def _click_onset_samples(character, oversample):
     """The declaration: what an onset detector reads at this build."""
     return CLICK_ONSET_SAMPLES[(character, int(oversample))]
@@ -689,7 +646,7 @@ def shipped_oversample(sample_rate):
     return 4 if float(sample_rate) >= OVERSAMPLE_RATE_HZ else 2
 
 
-class Saturation(_component.Component):
+class Saturation(_LeanDrive):
     """A 12AX7 stage, a tape machine, or transformer iron.
 
     **Character.** `character` picks the stage when you build it: `tube`
@@ -745,7 +702,8 @@ class Saturation(_component.Component):
     #: Construction arms the voices on silence (`Component._play_voice`),
     #: so a Mix 0 set before the first pull hands out the source whole.
     LAZY_BUILD = True
-    WALKS_TO_BYPASS = True
+    _MIX = 2
+    _LEAN_PATCH = LEAN_PATCH
     NAME = 'Saturation'
     DISPLAY_NAME = 'Saturation'
     CATEGORIES = ('Distortion',)
@@ -805,11 +763,7 @@ class Saturation(_component.Component):
         if character not in CHARACTERS:
             raise ValueError(
                 "character must be 'tube', 'tape' or 'console'")
-        if oversample is None:
-            oversample = shipped_oversample(rate)
-        oversample = int(oversample)
-        if oversample not in OVERSAMPLES:
-            raise ValueError("oversample must be 1, 2, 4 or 8")
+        oversample = _oversample_factor(oversample, shipped_oversample, rate)
         self._character = character
         self._oversample = oversample
         # The lean patch is one factor down from whatever this rate ships,
@@ -834,10 +788,7 @@ class Saturation(_component.Component):
         self._wet_delay = _click_onset_samples(character, oversample)
         self._latency = self._wet_delay if mix > 0.0 else 0
 
-        self._split = self._own(
-            audioutility.Splitter(source=self._source, taps=2), reset=False)
-        dry = self._own(self._split.tap(0), reset=False)
-        wet_in = self._own(self._split.tap(1), reset=False)
+        self._split, self._dry, wet_in = self._split_pair(self._source)
 
         if character == "tube":
             blob = TUBE_CURVE
@@ -868,33 +819,15 @@ class Saturation(_component.Component):
             self._flux_lp.play(head)
             head = self._flux_lp
 
-        self._shaper = self._own(audiotone.Waveshaper(
-            sample_rate=rate, channel_count=channels,
-            curve=self._table, oversample=oversample,
-            pre_gain=1.0, post_gain=1.0, mix=1.0, bias=0.0,
-            hysteresis=0.0))
+        self._shaper = self._own(self._new_shaper(self._table, oversample))
         # Wired to the zero sample until the end of construction.
         # Re-pointing it at `head` then is the one `play()` the
         # caller was always paying for; doing it the other way round reads
         # the split's wet tap twice and leaves the dry one a block behind.
-        self._quiet = self._own(audiocore.RawSample(
-            array("h", bytes(2 * CHARGE_FRAMES * channels)),
-            sample_rate=rate, channel_count=channels), reset=False)
+        self._quiet = self._own(self._zeros(CHARGE_FRAMES), reset=False)
         self._shaper_head = head
         self._shaper.play(self._quiet)
-        # The lean patch's shaper. `oversample` is a construction key the
-        # node will not take from `set()`, so the only way a patch can
-        # change the factor is to own a second node and re-route to it.
-        # Nothing pulls this one until patch 8 does, and a node nobody
-        # pulls costs nothing per block.
-        self._lean = None
-        if self._lean_oversample < oversample:
-            self._lean = self._own(audiotone.Waveshaper(
-                sample_rate=rate, channel_count=channels,
-                curve=self._table, oversample=self._lean_oversample,
-                pre_gain=1.0, post_gain=1.0, mix=1.0, bias=0.0,
-                hysteresis=0.0))
-            self._lean.play(self._quiet)
+        self._lean = self._lean_shaper(self._table)
         head = self._shaper
 
         if character == "console":
@@ -915,49 +848,29 @@ class Saturation(_component.Component):
             # gets one too, at the cost of a third biquad. The stage is now
             # direct-coupled at the input: DC on the source shifts the
             # operating point, as it would in a directly coupled stage.
-            self._couple = self._own(audiotone.Biquad(
-                mode=audiotone.HIGH_PASS, frequency=self._hz(PLATE_HZ),
-                Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
+            self._couple = self._tone_section(
+                audiotone.HIGH_PASS, PLATE_HZ, BUTTER_Q)
             self._after = self._couple
             head = self._couple
 
         if character == "tape":
-            self._loss = self._own(audiotone.Biquad(
-                mode=audiotone.LOW_PASS, frequency=self._hz(LOSS_HZ_AT_15),
-                Q=BUTTER_Q, sample_rate=rate, channel_count=channels))
+            self._loss = self._tone_section(
+                audiotone.LOW_PASS, LOSS_HZ_AT_15, BUTTER_Q)
             self._loss.play(head)
             head = self._loss
 
-        self._tilt = self._own(audiotone.Biquad(
-            mode=audiotone.HIGH_SHELF, frequency=self._hz(TILT_HZ),
-            Q=BUTTER_Q, gain_db=0.0, sample_rate=rate,
-            channel_count=channels))
+        self._tilt = self._tone_section(audiotone.HIGH_SHELF, TILT_HZ, BUTTER_Q)
         self._tilt.play(head)
         # The makeup stage. It carries whatever the node gave up at
         # `NODE_CEILING`, which a mixer voice cannot.
-        self._makeup_shelf = self._own(audiotone.Biquad(
-            mode=audiotone.HIGH_SHELF,
-            frequency=self._hz(MAKEUP_SHELF_HZ),
-            Q=BUTTER_Q, gain_db=0.0, sample_rate=rate,
-            channel_count=channels))
+        self._makeup_shelf = self._tone_section(
+            audiotone.HIGH_SHELF, MAKEUP_SHELF_HZ, BUTTER_Q)
         self._makeup_shelf.play(self._tilt)
         self._after.play(self._shaper)
-        self._mix = self._own(
-            _component.ramp_levels(
-                audiomixer.Mixer(voice_count=2,
-                                 **self._pcm(MIXER_BUFFER_BYTES * channels)),
-                self._sample_rate),
-            reset=self._reset_mixers)
+        self._mix = self._own(self._new_mixer(2, MIXER_BUFFER_BYTES * channels),
+                              reset=self._reset_mixers)
         self._output = self._mix
-        # Two frames, not one: `audiocore.get_buffer` of a 1-channel Mixer
-        # whose voices loop a one-frame all-zero RawSample never returns on
-        # MicroPython or CircuitPython (audiodsp#85). Two frames is the cure
-        # `Fuzz`, `Overdrive`, `Distortion` and `Exciter` all take, and it
-        # keeps one priming path for every interpreter and channel count.
-        self._silence = self._own(audiocore.RawSample(
-            array("h", bytes(2 * 2 * channels)),
-            sample_rate=rate, channel_count=channels), reset=False)
-        self._dry = dry
+        self._silence = self._own(self._zeros(), reset=False)
 
         # Macros write both mixer levels before any voice takes a source,
         # then the gates open at those levels (audiocomponents#66).
@@ -967,9 +880,7 @@ class Saturation(_component.Component):
             patch)
         for shaper in self._shapers():
             shaper.play(self._shaper_head)
-        _component.open_level_gates(
-            self._mix, [self._mix.voice[0], self._mix.voice[1]],
-            self._silence)
+        self._open_mixers(self._mix)
         self._ready = True
         self._refresh_output()
 
@@ -1134,10 +1045,6 @@ class Saturation(_component.Component):
         # Armed just now: a Mix 0 it lands on routes around a graph that
         # has not played since it was cleared, as `_build`'s does.
         self._stranded = False
-
-    def _value(self, index):
-        return _component.macro_value(self._MACRO_RANGES[index],
-                                      self._macros[index])
 
     def _rearm_after_reset(self):
         self._rearm()
@@ -1337,33 +1244,20 @@ class Saturation(_component.Component):
             0.0 if self._wet_head <= 1.0
             else 20.0 * _component.log10(self._wet_head))
 
-    def _refresh_output(self):
-        """Mix 0 is the borrowed source itself, not a path through the graph.
+    def _at_dry(self):
+        # _push_mix has already set both voices before the bypass.
+        return ()
 
-        A mixer voice at level 1.0 scales by 32768/32767, so every sample at
-        or above 32736 comes back one LSB bigger, and since the pin moved to
-        audiodsp `977ef26` the CPython twin reproduces that instead of hiding
-        it (audiodsp#95). A wire routed through a mixer is therefore never
-        bit-exact at full scale on any target. Handing back the source makes
-        the invariant exact by construction — and free, since nothing in the
-        graph is pulled at all while Mix is 0. `Fuzz` took the same cure.
-        """
-        if not self._ready:
-            return
-        if self._value(2) <= 0.0:
-            self._route_around(self._source)
-            self._latency = 0
-        else:
-            if self._rejoin(keep=(self._mix,)):
-                # The Splitter drops the source frames it took before the
-                # bypass, which the host has since read past.
-                self._let_go_of_source(self._split, self._source)
-                # The bypass was the dry alone: walk in from there.
-                dry, wet = self._mix.voice
-                self._rearm_from(((dry, 1.0), (wet, 0.0)), self._rearm)
-            self._attach()
-            self._output = self._mix
-            self._latency = self._wet_delay
+    def _resume_wet(self):
+        if self._rejoin(keep=(self._mix,)):
+            # The Splitter drops the source frames it took before the
+            # bypass, which the host has since read past.
+            self._let_go_of_source(self._split, self._source)
+            # The bypass was the dry alone: walk in from there.
+            dry, wet = self._mix.voice
+            self._rearm_from(((dry, 1.0), (wet, 0.0)), self._rearm)
+        self._attach()
+        self._output = self._mix
 
     def _rearm(self):
         """Arm a graph Mix 0 left un-pulled, the way `_build` arms it.
@@ -1379,25 +1273,11 @@ class Saturation(_component.Component):
         re-played (audiocomponents#113).
         """
         self._charge_coupling(rewire=True)
-        _component.open_level_gates(
-            self._mix, [self._mix.voice[0], self._mix.voice[1]],
-            self._silence)
+        self._open_mixers(self._mix)
         self._attached = False
 
-    def _apply_positions(self, positions, patch_index):
-        _component.Component._apply_positions(self, positions, patch_index)
-        self._route()
-        self._refresh_output()
-
-    def _route(self):
-        """Patch 8 `Saturation - lean` is the only pull chain that shapes
-        at x4 instead of x8. Nothing else in the graph moves, and the
-        factor it drops is the one number the S3's budget turns on."""
-        lean = self._patch_index == LEAN_PATCH and self._lean is not None
-        if lean == self._routed_lean:
-            return
+    def _switch_shaper(self, lean, factor):
         shaper = self._lean if lean else self._shaper
-        factor = self._lean_oversample if lean else self._oversample
         # The incoming shaper has stood idle since it was last routed and
         # still holds what it was shaping then, which the move plays out of
         # silence (a thump, 10 000 LSB and more). It is cleared only when
@@ -1415,8 +1295,3 @@ class Saturation(_component.Component):
         # centroid (3 at tube x4) where a fresh instance reads 1.
         self._wet_delay = _click_onset_samples(self._character, factor)
         self._refresh_output()
-
-    @property
-    def latency_samples(self):
-        self._check_live()
-        return int(self._latency)
