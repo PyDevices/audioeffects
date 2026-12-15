@@ -3,5 +3,8 @@
 # Read the Docs and CI install the tagged release:
 omnipython-docs @ git+https://github.com/PyDevices/.github@docs-v0.4.0#subdirectory=docs-config
 # The instrument modules build their wavetables when they are imported, so the
-# API pages need NumPy; audiodsp's own modules are mocked in conf.py.
+# API pages need NumPy; audiodsp's native modules are mocked in conf.py.
 numpy==2.5.4
+# Every effect is built on audiocomponent, which is pure Python: installing it
+# keeps the handlers each effect inherits on its API page.
+omnipython-audiodsp==0.6.21rc4
