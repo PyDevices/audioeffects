@@ -8,6 +8,10 @@ together from PyDevices/audiocomponents, and the history from v0.4.2rc1 back
 covers both packages. Releases up to and including audiodsp's v0.1.1 shipped
 both packages from audiodsp, and are recorded in its changelog.
 
+## v0.5.4rc6 (2026-12-16)
+
+- audioeffects: HighPass and LowPass load on MicroPython again (#74)
+
 ## v0.5.4rc5 (2026-12-16)
 
 - audioeffects: build and test against audiodsp 0.6.21rc7 (#71)
