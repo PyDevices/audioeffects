@@ -538,5 +538,8 @@
 # feedback writes (audiodsp#528) alongside the shared filter and reverb
 # code. No effect render changes.
 #
+# Moved to v0.6.21rc7 on 2026-12-15. The mixer skips silent inputs and
+# copies samples at unity gain (audiodsp#536).
+#
 # <ref> <commit>   -- ref is what CI installs (git+https://...@<ref>)
-v0.6.21rc6 9ec5c29942499509ec06421912ca32df96b794b6
+v0.6.21rc7 281ccd222f71f97a3c41c55253b3ddc00581bc3a
