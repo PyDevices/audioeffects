@@ -14,8 +14,10 @@ every wheel.
 """
 
 import array
+import ast
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -38,6 +40,21 @@ def source(channels=2, rate=48000):
 
 
 class TheCatalogue(unittest.TestCase):
+
+    def test_private_modules_load_without_package_attribute_lookup(self):
+        # MicroPython propagates __getattr__'s AttributeError for
+        # "from . import _helper". Only _component is already loaded.
+        package = Path(audioeffects.__file__).parent
+        helpers = {p.stem for p in package.glob("_*.py")} - {"_component", "__init__"}
+        for path in package.glob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+                if not isinstance(node, ast.ImportFrom):
+                    continue
+                if (node.level, node.module) not in ((1, None), (0, "audioeffects")):
+                    continue
+                for alias in node.names:
+                    if alias.name in helpers:
+                        self.fail(f"{path.name}:{node.lineno} import directly from .{alias.name}")
 
     def test_it_holds_45_names(self):
         self.assertEqual(len(audioeffects.ALL), 45)
