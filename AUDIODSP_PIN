@@ -534,5 +534,9 @@
 # status constants (audiodsp#513, #518), and the shared filter, delay and
 # reverb arithmetic (audiodsp#521-#526), which changes no render.
 #
+# Moved to v0.6.21rc6 on 2026-12-15. Echo now shares its delay cursor and
+# feedback writes (audiodsp#528) alongside the shared filter and reverb
+# code. No effect render changes.
+#
 # <ref> <commit>   -- ref is what CI installs (git+https://...@<ref>)
-v0.6.21rc5 6d195907b60d70c1899aa967f6936867b9796f17
+v0.6.21rc6 9ec5c29942499509ec06421912ca32df96b794b6
