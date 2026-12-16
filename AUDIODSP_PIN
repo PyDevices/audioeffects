@@ -529,10 +529,14 @@
 # so nothing older works. All 45 effects render the same bytes over a second
 # as they did on 0.6.20.
 #
-# Moved to v0.6.21rc5 on 2026-12-15, the pre-release with Mixer and Flanger
+# Moved to 6d19590 on 2026-12-15, the pre-release with Mixer and Flanger
 # ramps (audiodsp#515), audioutility's byte-block reads, channel selection and
 # status constants (audiodsp#513, #518), and the shared filter, delay and
 # reverb arithmetic (audiodsp#521-#526), which changes no render.
 #
+# Moved to v0.6.21rc6 on 2026-12-15. Echo now shares its delay cursor and
+# feedback writes (audiodsp#528) alongside the shared filter and reverb
+# code. No effect render changes.
+#
 # <ref> <commit>   -- ref is what CI installs (git+https://...@<ref>)
-v0.6.21rc5 6d195907b60d70c1899aa967f6936867b9796f17
+v0.6.21rc6 9ec5c29942499509ec06421912ca32df96b794b6
