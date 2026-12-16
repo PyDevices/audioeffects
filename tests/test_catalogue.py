@@ -47,7 +47,7 @@ class TheCatalogue(unittest.TestCase):
         package = Path(audioeffects.__file__).parent
         helpers = {p.stem for p in package.glob("_*.py")} - {"_component", "__init__"}
         for path in package.glob("*.py"):
-            for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path))):
                 if not isinstance(node, ast.ImportFrom):
                     continue
                 if (node.level, node.module) not in ((1, None), (0, "audioeffects")):
