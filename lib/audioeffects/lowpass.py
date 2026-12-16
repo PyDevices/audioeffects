@@ -97,8 +97,10 @@ class's test file ties its claim sentences to tests.
 
 VENDOR = "PyDevices"
 
-from . import _component, _pass_filter
-from ._pass_filter import audiotone
+from . import _component
+import audioeffects._pass_filter as _pass_filter
+
+audiotone = _pass_filter.audiotone
 
 
 #: The fourth-order Butterworth Q pair. At 24 dB/oct the first section holds
