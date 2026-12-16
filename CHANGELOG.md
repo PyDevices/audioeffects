@@ -8,6 +8,21 @@ together from PyDevices/audiocomponents, and the history from v0.4.2rc1 back
 covers both packages. Releases up to and including audiodsp's v0.1.1 shipped
 both packages from audiodsp, and are recorded in its changelog.
 
+## v0.5.4rc5 (2026-12-16)
+
+- audioeffects: build and test against audiodsp 0.6.21rc7 (#71)
+- audioeffects: build and test against audiodsp 0.6.21rc6 (#70)
+- audioeffects: AirSpace and ShimmerHall share Reverb patch conversion (#69)
+- audioeffects: delay patches keep their timing with shared controls (#68)
+- audioeffects: LowPass and HighPass share the same slope controls (#67)
+- audioeffects: keep level and Flanger ramps on extended nodes (#65)
+- audioeffects: preserve channel selection and count audio in bytes (#66)
+- MultibandCompressor: use a tuple for the reference filter chain (#64)
+- Component API: schedule notes through the audiodev event queue (#63)
+- audioeffects: take the component contract from audiocomponent (#62)
+- Drive effects: share waveshaping across all five (#61)
+- drive effects: one shared core for the five drive classes (#60)
+
 ## v0.5.4rc4 (2026-12-14)
 
 - effects: run on audiodsp's five new modules (#58)
