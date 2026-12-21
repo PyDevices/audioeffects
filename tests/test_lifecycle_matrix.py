@@ -57,6 +57,7 @@ GATED = tuple(audioeffects.ALL)
 #: `tests/support/lifecycle_known.py`, one reason per cause, each naming the
 #: issue that tracks it.
 import lifecycle_known                                    # noqa: E402
+import kit_paperwork                                      # noqa: E402
 
 KNOWN_RED = dict(lifecycle_known.KNOWN_RED)
 
@@ -354,10 +355,22 @@ def native_binaries():
     return found
 
 
+def native_path():
+    """MICROPYPATH for a native run: this repo's lib and tests/support, then
+    the audiodsp checkout's lib (KIT_AUDIODSP, or one beside this repository),
+    where audiocomponent lives. A binary with audiodsp frozen in has no need
+    of it, and finds none when there is no checkout."""
+    path = "lib:tests/support"
+    checkout = kit_paperwork.find_checkout()
+    if checkout and os.path.isdir(os.path.join(checkout, "lib")):
+        path += ":" + os.path.join(checkout, "lib")
+    return path
+
+
 def run_native(binary, names, extra=()):
     """The helper's printed lines for `names` under a native binary."""
     with tempfile.TemporaryDirectory() as scratch:
-        env = dict(os.environ, MICROPYPATH="lib:tests/support",
+        env = dict(os.environ, MICROPYPATH=native_path(),
                    GCOV_PREFIX=scratch, PYTHONDONTWRITEBYTECODE="1")
         done = subprocess.run(
             [binary, "-X", "heapsize=256M", "tests/support/lifecycle.py"]
@@ -371,7 +384,7 @@ def run_native(binary, names, extra=()):
 
 
 def start_native(binary, names, scratch, extra=()):
-    env = dict(os.environ, MICROPYPATH="lib:tests/support",
+    env = dict(os.environ, MICROPYPATH=native_path(),
                GCOV_PREFIX=scratch, PYTHONDONTWRITEBYTECODE="1")
     return subprocess.Popen(
         [binary, "-X", "heapsize=256M", "tests/support/lifecycle.py"]
