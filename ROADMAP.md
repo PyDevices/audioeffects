@@ -14,8 +14,6 @@ way on every interpreter and board.
   each effect's page saying whether it needs OmniPython firmware.
 - One component contract, what an effect or an instrument implements, in a
   small module shared with audioinstruments, with a typed stub to write against.
-- The drive family (bitcrusher, distortion, saturation, fuzz and overdrive) on
-  one shared core, for less flash and the same sound.
 
 ## Later
 
