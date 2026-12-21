@@ -29,7 +29,7 @@ CircuitPython, where `unittest` is absent: the kit reads `KIT_PLANTS`
 there, and running the file with `--figures` prints the figures on
 whichever interpreter runs it:
 
-    MICROPYPATH=lib:tests/support micropython \\
+    MICROPYPATH=lib:tests/support:../audiodsp/lib micropython \\
         tests/test_cpython_effects_shimmerhall.py --figures T6
 """
 

@@ -15,8 +15,12 @@ To run all nine on one class, from the repo root:
 
     python tests/support/kit.py DigitalDelay
     python tests/support/kit.py DigitalDelay --only tail,ceiling --quick
-    MICROPYPATH=lib:tests/support micropython -X heapsize=256M \
+    MICROPYPATH=lib:tests/support:../audiodsp/lib micropython -X heapsize=256M \
         tests/support/kit.py DigitalDelay --quick
+
+A native run takes `audiocomponent` from the audiodsp checkout's `lib`, here
+one beside this repository. `MICROPYPATH` replaces the interpreter's own path,
+frozen modules included, so a binary with audiodsp frozen in needs it too.
 
 Each check also runs alone (`python tests/support/kit_tail.py
 DigitalDelay`). `--quick` trims the grid (below); `--no-run` makes the
@@ -219,7 +223,7 @@ ones, which is what a board build without it runs; a path a class takes
 only off CPython is checked there and nowhere else. Run it on each:
 
     python tests/support/kit.py Saturation --only nogb
-    MICROPYPATH=lib:tests/support micropython -X heapsize=256M \
+    MICROPYPATH=lib:tests/support:../audiodsp/lib micropython -X heapsize=256M \
         tests/support/kit.py Saturation --only nogb
 
 A module that imports `get_buffer` inside a function is not reached.
