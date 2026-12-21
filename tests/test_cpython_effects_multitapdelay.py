@@ -67,6 +67,7 @@ import synthio                                              # noqa: E402
 import kit_ceiling                                          # noqa: E402
 import kit_faults                                           # noqa: E402
 import kit_probes as probes                                 # noqa: E402
+from native_path import native_path                         # noqa: E402
 import audioeffects                                         # noqa: E402
 from audioeffects import _component                         # noqa: E402
 from audioeffects.chorus import nominal_damping_hz          # noqa: E402
@@ -2542,7 +2543,8 @@ def run_routes(binary, groups):
         runner = os.path.join(directory, "run.py")
         with open(runner, "w") as handle:
             handle.write(ROUTES_RUNNER)
-        env = dict(os.environ, MICROPYPATH="lib", GCOV_PREFIX=directory,
+        env = dict(os.environ, MICROPYPATH=native_path("lib"),
+                   GCOV_PREFIX=directory,
                    PYTHONDONTWRITEBYTECODE="1")
         argv = [binary] + ([] if binary == sys.executable
                            else ["-X", "heapsize=256M"])
@@ -2551,7 +2553,8 @@ def run_routes(binary, groups):
                               env=env)
     lines = done.stdout.splitlines()
     if done.returncode != 0 or not lines or lines[-1] != "DONE":
-        raise AssertionError("%s: %s" % (binary, done.stderr[-2000:]))
+        raise AssertionError("%s: %s%s" % (binary, done.stdout[-1000:],
+                                           done.stderr[-2000:]))
     out = {}
     for line in lines[:-1]:
         part, plant, name, rate, channels, wrong = line.split("|")
@@ -3102,7 +3105,8 @@ def run_hot(binary):
         script = os.path.join(directory, "hot.py")
         with open(script, "w") as handle:
             handle.write(HOT_SCRIPT)
-        env = dict(os.environ, MICROPYPATH="lib", GCOV_PREFIX=directory,
+        env = dict(os.environ, MICROPYPATH=native_path("lib"),
+                   GCOV_PREFIX=directory,
                    PYTHONDONTWRITEBYTECODE="1",
                    PYTHONPATH=os.path.join(ROOT, "lib"))
         argv = [binary] + ([] if binary == sys.executable

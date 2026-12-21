@@ -9,7 +9,7 @@ planted faults, and the `CLAIMS` table that ties every claim in the class
 docstring to a test. Numpy-free: the planted classes and the trait checks
 import on MicroPython and CircuitPython too, and T5 runs on all three
 interpreters (`python tests/test_cpython_effects_rack.py` natively, from the
-repository root with `MICROPYPATH=lib:tests/support`).
+repository root with `MICROPYPATH=lib:tests/support:../audiodsp/lib`).
 
 Most traits run on the card's probe chain K, which has a nested rack, a
 delay line mid-chain, latency in three children and one tempo-synced
@@ -1569,13 +1569,14 @@ def _native(case, family, part):
     to `_native_lines(part)`."""
     import subprocess
     import tempfile
+    from native_path import native_path
     binaries, root = _native_binaries()
     binary = binaries[family]
     if binary is None:
         case.skipTest("no %s binary: set LIFECYCLE_%s"
                       % (family, family.upper()))
     with tempfile.TemporaryDirectory() as scratch:
-        env = dict(os.environ, MICROPYPATH="lib:tests/support",
+        env = dict(os.environ, MICROPYPATH=native_path("lib", "tests/support"),
                    GCOV_PREFIX=scratch)
         done = subprocess.run(
             [binary, "-X", "heapsize=256M",

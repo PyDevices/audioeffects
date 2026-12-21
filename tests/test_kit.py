@@ -38,6 +38,7 @@ import kit_planted as kp                                  # noqa: E402
 import kit_plants                                         # noqa: E402
 import kit_tail                                           # noqa: E402
 import lifecycle                                          # noqa: E402
+from native_path import native_path                      # noqa: E402
 
 #: `_component` reads VENDOR off the module a class is defined in.
 VENDOR = "PyDevices"
@@ -919,7 +920,7 @@ def native_binaries():
 
 def run_kit(binary, args):
     with tempfile.TemporaryDirectory() as scratch:
-        env = dict(os.environ, MICROPYPATH="lib:tests/support",
+        env = dict(os.environ, MICROPYPATH=native_path("lib", "tests/support"),
                    GCOV_PREFIX=scratch, PYTHONDONTWRITEBYTECODE="1",
                    OMP_NUM_THREADS="1")
         cmd = [binary]

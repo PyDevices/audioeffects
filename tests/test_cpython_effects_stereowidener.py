@@ -18,7 +18,7 @@ The module is numpy-free and imports on MicroPython and CircuitPython,
 where `unittest` is absent: the kit reads `KIT_PLANTS` there, and running
 the file prints each trait's figures on whichever interpreter runs it:
 
-    MICROPYPATH=lib:tests/support micropython \\
+    MICROPYPATH=lib:tests/support:../audiodsp/lib micropython \\
         tests/test_cpython_effects_stereowidener.py
 """
 

@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests", "support"))
 
 import lifecycle                                          # noqa: E402
 import node_matrix                                        # noqa: E402
+from native_path import native_path                       # noqa: E402
 from tests.test_lifecycle_matrix import (FULL, check_known,  # noqa: E402
                                    digest, native_binaries, native_extra,
                                    parse, red_cells, skipped,
@@ -248,7 +249,7 @@ def run_nodes(picked):
 
 
 def start_native(binary, picked, scratch, extra=()):
-    env = dict(os.environ, MICROPYPATH="lib:tests/support",
+    env = dict(os.environ, MICROPYPATH=native_path("lib", "tests/support"),
                GCOV_PREFIX=scratch, PYTHONDONTWRITEBYTECODE="1")
     return subprocess.Popen(
         [binary, "-X", "heapsize=256M", "tests/support/lifecycle.py"]

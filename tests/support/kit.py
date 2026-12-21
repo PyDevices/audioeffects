@@ -9,9 +9,9 @@
 
 Prints one line per cell, `name|check|key|V:verdict[|h:digest]`, a
 SUMMARY line per check, and DONE. On MicroPython and CircuitPython
-(`MICROPYPATH=lib:tests/support`) it runs the six render checks and
-nogb; the claims and paperwork checks read source and git, and run on
-CPython only.
+(`MICROPYPATH=lib:tests/support:../audiodsp/lib`) it runs the six render
+checks and nogb; the claims and paperwork checks read source and git, and
+run on CPython only.
 `KIT.md` beside this file says what each check measures and its bars.
 """
 

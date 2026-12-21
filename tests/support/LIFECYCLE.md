@@ -8,7 +8,8 @@ reset, a stale block when a control comes back, a tail that outlasts
 frames, two moves before one pull.
 
 To run it on one class (CPython, or a native binary with
-`MICROPYPATH=lib:tests/support`), from the repo root:
+`MICROPYPATH=lib:tests/support:../audiodsp/lib` and an audiodsp checkout
+beside this one), from the repo root:
 
     python tests/support/lifecycle.py DigitalDelay
     python tests/support/lifecycle.py DigitalDelay --events=E1,E5
