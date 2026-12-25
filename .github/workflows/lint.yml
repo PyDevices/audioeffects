@@ -15,6 +15,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # On a release pull request: the version is well formed and above the latest
+  # tag, and CHANGELOG.md has its section. It is here because the Tests workflow
+  # skips a release pull request altogether.
+  release:
+    uses: PyDevices/.github/.github/workflows/reusable-release-pr-check.yml@publishing-v37
+
   flake8:
     runs-on: ubuntu-latest
     steps:
