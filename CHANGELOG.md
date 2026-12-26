@@ -8,6 +8,15 @@ together from PyDevices/audiocomponents, and the history from v0.4.2rc1 back
 covers both packages. Releases up to and including audiodsp's v0.1.1 shipped
 both packages from audiodsp, and are recorded in its changelog.
 
+## v0.5.4rc7 (2026-12-26)
+
+- CI: check a Release pull request's version and changelog (#83)
+- CI and docs: audiodsp is a floor, not an exact pin (#82)
+- render_effect and AGENTS: native commands find audiocomponent in audiodsp (#81)
+- Tests: native runs find audiocomponent in the audiodsp checkout (#79)
+- Tests: the lifecycle matrix finds audiocomponent in the audiodsp checkout (#77)
+- Roadmap: mark the shared drive core complete (#76)
+
 ## v0.5.4rc6 (2026-12-16)
 
 - audioeffects: HighPass and LowPass load on MicroPython again (#74)
