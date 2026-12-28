@@ -541,5 +541,13 @@
 # Moved to v0.6.21rc7 on 2026-12-15. The mixer skips silent inputs and
 # copies samples at unity gain (audiodsp#536).
 #
+# Moved to v0.7.0 on 2026-12-28, the release the pyproject floor already names
+# (>=0.7.0), so the gates run on the core a user installs. What moved beneath
+# the effects, by `git log v0.6.21rc7..v0.7.0 -- src`: audiograph renders organ
+# and drum graphs with less work and its DECAY re-strikes from the ringing
+# level (audiodsp#543, #547); the audio nodes reuse caller buffers and resample
+# to lower rates (audiodsp#549); and audiopump returns zero at the end of a WAV
+# on MicroPython and CircuitPython (audiodsp#556, #558).
+#
 # <ref> <commit>   -- ref is what CI installs (git+https://...@<ref>)
-v0.6.21rc7 281ccd222f71f97a3c41c55253b3ddc00581bc3a
+v0.7.0 7de05b5b909a7c49262592324b31f11a91414c5d
