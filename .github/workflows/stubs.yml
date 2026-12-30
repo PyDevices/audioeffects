@@ -36,5 +36,5 @@ jobs:
       # the compiled modules and its own stubs.
       - run: >
           python -m pip install mypy
-          "omnipython-audiodsp>=0.7.0"
+          -r lib/audioeffects/requirements.txt
       - run: python tools/check_stubs.py

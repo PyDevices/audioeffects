@@ -1,0 +1,2 @@
+# Minimum audiodsp version for the published package.
+omnipython-audiodsp>=0.7.0
