@@ -53,7 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.release-ref || github.ref }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
@@ -71,7 +71,7 @@ jobs:
     needs: gate-plan
     uses: ./.github/workflows/tests.yml
     with:
-      ref: ${{ inputs.release-ref || github.ref }}
+      ref: ${{ github.ref }}
       since: ${{ needs.gate-plan.outputs.since }}
 
   publish:
