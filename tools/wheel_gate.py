@@ -37,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from email.parser import BytesParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -133,6 +134,17 @@ def build_wheel(package, work):
 
     with zipfile.ZipFile(wheel) as archive:
         shipped = set(archive.namelist())
+        (metadata,) = [name for name in shipped if name.endswith(".dist-info/METADATA")]
+        dependencies = BytesParser().parsebytes(archive.read(metadata)).get_all("Requires-Dist", [])
+        expected_dependencies = [
+            line.split("#", 1)[0].strip()
+            for line in (source / "requirements.txt").read_text().splitlines()
+        ]
+        expected_dependencies = sorted(filter(None, expected_dependencies))
+        if sorted(dependencies) != expected_dependencies:
+            raise SystemExit(f"{wheel.name}: dependencies {dependencies} differ from "
+                             f"requirements.txt {expected_dependencies}")
+        print(f"{wheel.name}: dependencies match {expected_dependencies}")
     missing = sorted(expected - shipped)
     for name in missing:
         print("MISSING from %s: %s" % (wheel.name, name))

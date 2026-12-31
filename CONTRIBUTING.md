@@ -30,10 +30,11 @@ refer to that archived repository, and they still resolve at
 
 The package keeps its own `pyproject.toml` under `lib/audioeffects/`. That is
 what makes it a standalone distribution and what the MIP publisher expects, so
-leave the layout alone. It carries the audiodsp floor,
-`omnipython-audiodsp>=<release>`, the newest audiodsp *release* that contains the
-pin. The floor is not the pin: `AUDIODSP_PIN` may name a commit ahead of it, and
-the gates use the pin.
+leave the layout in place. To raise the minimum audiodsp release while preparing
+a version, edit [the package requirements](lib/audioeffects/requirements.txt)
+before running Prepare release. The wheel, docs build and stubs job read that
+file. The wheel job checks the built metadata. The native gates keep using the
+exact commit in `AUDIODSP_PIN`.
 
 ## Set up
 

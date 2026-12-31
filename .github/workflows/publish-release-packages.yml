@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release-ref:
-        description: Exact vX.Y.Z tag to retry
+        description: Release tag to retry. Select this same tag in Run workflow.
         required: true
         type: string
 
@@ -19,6 +19,24 @@ permissions:
   contents: write
 
 jobs:
+  require-release-tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Validate the release tag and match the dispatch ref
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release-ref }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+|\.dev[0-9]+)?$ ]]; then
+            echo "::error::Use a vX.Y.Z[{a|b|rc}N|.devN] release tag."
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" != "refs/tags/$RELEASE_TAG" ]]; then
+            echo "::error::Select the requested release tag in Run workflow and enter the same tag in the input."
+            exit 1
+          fi
+
   # What the release has to be tested on. A final runs the whole suite at
   # the release commit. A pre-release whose code already passed the full
   # Tests matrix on main (the run is found by commit SHA and must have
@@ -27,6 +45,7 @@ jobs:
   # release tag, the wheel, the API validation and the library smoke.
   # Anything tools/gate_plan.py cannot prove runs the whole suite.
   gate-plan:
+    needs: require-release-tag
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -37,7 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.release-ref || github.ref }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
@@ -46,7 +65,8 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python tools/gate_plan.py "${{ inputs.release-ref || github.ref_name }}" >> "$GITHUB_OUTPUT"
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release-ref }}
+        run: python tools/gate_plan.py "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
   # The structural gates tests.yml runs, against the audiodsp pin, cut into
   # shards that run side by side: a release must not ship what CI would not
@@ -55,7 +75,7 @@ jobs:
     needs: gate-plan
     uses: ./.github/workflows/tests.yml
     with:
-      ref: ${{ inputs.release-ref || github.ref }}
+      ref: ${{ github.ref }}
       since: ${{ needs.gate-plan.outputs.since }}
 
   publish:
@@ -64,7 +84,7 @@ jobs:
     # Every publishing tag since publishing-v15 carries the caller-side PyPI
     # outputs (pypi-gate, pypi-publish, dist-artifact, version) the pypi job
     # reads.
-    uses: PyDevices/.github/.github/workflows/reusable-publish-release-packages.yml@publishing-v33
+    uses: PyDevices/.github/.github/workflows/reusable-publish-release-packages.yml@publishing-v38
     with:
       build-kind: pure-python
       distribution-name: omnipython-audioeffects
@@ -112,7 +132,7 @@ jobs:
       - pypi
     if: >-
       !cancelled() && needs.publish.outputs.pypi-publish == 'true'
-    uses: PyDevices/.github/.github/workflows/reusable-report-pypi-result.yml@publishing-v33
+    uses: PyDevices/.github/.github/workflows/reusable-report-pypi-result.yml@publishing-v38
     with:
       distribution-name: omnipython-audioeffects
       version: ${{ needs.publish.outputs.version }}

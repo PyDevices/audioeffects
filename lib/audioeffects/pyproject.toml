@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "omnipython-audioeffects"
-dynamic = ["version"]
+dynamic = ["version", "dependencies"]
 description = "Studio and guitar-pedal effects on audiodsp's audio nodes, for CPython and MicroPython"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -21,11 +21,6 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
 ]
-# The audiodsp floor is the newest audiodsp RELEASE that carries the commit
-# AUDIODSP_PIN (repo root) names. It is not the pin: the pin is the exact
-# commit the gates run against, and may sit ahead of any release.
-dependencies = ["omnipython-audiodsp>=0.7.0"]
-
 [project.urls]
 Repository = "https://github.com/PyDevices/audioeffects"
 Issues = "https://github.com/PyDevices/audioeffects/issues"
@@ -49,3 +44,4 @@ audioeffects = ["catalog.json", "py.typed", "*.pyi"]
 
 [tool.setuptools.dynamic]
 version = {file = "VERSION"}
+dependencies = {file = "requirements.txt"}
