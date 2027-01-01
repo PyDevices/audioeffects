@@ -19,6 +19,20 @@ permissions:
   contents: write
 
 jobs:
+  check-release-ref:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Match the dispatch ref to the requested release tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_TAG: ${{ inputs.release-ref }}
+        run: |
+          if [[ -z "$RELEASE_TAG" || "$GITHUB_REF" != "refs/tags/$RELEASE_TAG" ]]; then
+            echo "::error::Select the requested release tag in Run workflow and enter the same tag in the input."
+            exit 1
+          fi
+
   # What the release has to be tested on. A final runs the whole suite at
   # the release commit. A pre-release whose code already passed the full
   # Tests matrix on main (the run is found by commit SHA and must have
@@ -27,6 +41,7 @@ jobs:
   # release tag, the wheel, the API validation and the library smoke.
   # Anything tools/gate_plan.py cannot prove runs the whole suite.
   gate-plan:
+    needs: check-release-ref
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
